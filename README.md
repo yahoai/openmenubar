@@ -14,9 +14,9 @@ This repository has three parts:
 
 ## Status
 
-- OpenMenuBarKit 0.1.0 is released.
+- OpenMenuBarKit 0.2.0 is released.
 - The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
-- Protocol version 0 is a draft. The app and the unreleased SDK implement registration and tokens (PROTOCOL.md section 6). Apps built with OpenMenuBarKit 0.1.0 don't send them, so the next app release won't accept those apps.
+- Protocol version 1 is a draft. It adds registration and tokens (PROTOCOL.md section 6) and starts with OpenMenuBarKit 0.2.0. Apps built with 0.1.0 speak protocol 0. The next app release answers them with `unsupported`, and they keep their own menu bar item until they update.
 
 ## The app
 
@@ -36,7 +36,7 @@ Requires macOS 14 and Swift 5.9.
 Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`, then depend on the `OpenMenuBarKit` product:
 
 ```swift
-.package(url: "https://github.com/yahoai/openmenubar", from: "0.1.0")
+.package(url: "https://github.com/yahoai/openmenubar", from: "0.2.0")
 ```
 
 ### Replace MenuBarExtra

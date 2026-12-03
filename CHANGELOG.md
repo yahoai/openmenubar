@@ -6,9 +6,11 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 ### Unreleased
 
-- Registration and tokens (PROTOCOL.md section 6): `hello` carries a nonce, the token the host gives on first registration is kept in the app's keychain, and later connections check the host's `proof` and answer with `auth`. Needed by the next app release.
+### 0.2.0
+
+- Registration and tokens (PROTOCOL.md section 6): `hello` carries a nonce, the token the host gives on first registration is kept in the app's keychain, and later connections check the host's `proof` and answer with `auth`.
 - `OpenMenuBar.isHostUntrusted` and `registerAgain()`: when a host can't prove it has the token, the SDK stops connecting until the user asks to register again.
-- Speaks protocol version 1, so the next release is 0.2.0. When a host answers `unsupported`, the SDK falls back to its own status item and tries again only when a host starts.
+- Speaks protocol version 1 (PROTOCOL.md section 12). Hosts that only speak protocol 0 aren't supported. When a host answers `unsupported`, the SDK falls back to its own status item and tries again only when a host starts.
 
 ### 0.1.0
 
