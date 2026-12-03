@@ -6,6 +6,16 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 ### Unreleased
 
+### 0.3.1
+
+Needs: protocol v1. On older hosts: `isInRow` stays `false`.
+
+#### Added
+- `OpenMenuBarCustomItem.isInRow` and `onRowChange`: whether the item is drawn in the OpenMenuBar row right now. An app that keeps its own status item (and creates the custom item with `mode: .openMenuBar`) can remove that status item while this is `true`.
+
+#### Upgrading
+Nothing to change from 0.3.0.
+
 ### 0.3.0
 
 Needs: protocol v1. On older hosts: `OpenMenuBarCustomItem` shows its view in the app's own menu bar status item, as it does when no host runs.

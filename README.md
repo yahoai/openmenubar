@@ -14,7 +14,7 @@ This repository has three parts:
 
 ## Status
 
-- OpenMenuBarKit 0.3.0 is released.
+- OpenMenuBarKit 0.3.1 is released.
 - The OpenMenuBar app 0.1.0 is released ([app-0.1.0](https://github.com/yahoai/openmenubar/releases/tag/app-0.1.0)). It needs macOS 14 or later.
 - Protocol version 1 adds registration and tokens (PROTOCOL.md section 6) and starts with OpenMenuBarKit 0.2.0. Apps built with 0.1.0 speak protocol 0. The app answers them with `unsupported`, and they keep their own menu bar item until they update.
 
@@ -46,7 +46,7 @@ Requires macOS 14 and Swift 5.9.
 Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`, then depend on the `OpenMenuBarKit` product:
 
 ```swift
-.package(url: "https://github.com/yahoai/openmenubar", from: "0.3.0")
+.package(url: "https://github.com/yahoai/openmenubar", from: "0.3.1")
 ```
 
 ### Replace MenuBarExtra
@@ -114,6 +114,8 @@ clock.start()
 ```
 
 The row keeps a spot that wide, and the SDK puts a window with your view over it. The window moves, fades and switches between light and dark along with the row. While ⌘ is held it lets the mouse through, so users can ⌘-drag to reorder apps as in the menu bar. When no host is running, or the host is too old to draw custom items, the same view goes into an `NSStatusItem`. `makeView:` takes an AppKit view instead of SwiftUI content, and it's called once per display, so return a new view each time.
+
+If your app already manages its own status item, create the custom item with `mode: .openMenuBar` so the SDK doesn't add another one, and remove yours while `isInRow` is `true` (`onRowChange` tells you when it changes).
 
 Keep a reference to the item while it should show. It has its own connection to the host, so don't use it next to `OpenMenuBarExtra` in the same app.
 
