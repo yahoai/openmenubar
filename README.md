@@ -16,7 +16,7 @@ This repository has three parts:
 
 - OpenMenuBarKit 0.1.0 is released.
 - The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
-- Protocol version 0 is a draft. Registration and tokens (PROTOCOL.md section 6) are not implemented yet.
+- Protocol version 0 is a draft. The app and the unreleased SDK implement registration and tokens (PROTOCOL.md section 6). Apps built with OpenMenuBarKit 0.1.0 don't send them, so the next app release won't accept those apps.
 
 ## The app
 
@@ -109,6 +109,8 @@ bar.start()
 ```
 
 The host draws the menu. To show your own window instead, use `action: .event` and handle `onClick`, which gives you the item's frame on screen.
+
+The first time your app connects, OpenMenuBar asks the user to allow it and gives the SDK a token, which it keeps in your app's keychain. After that, the host and your app check each other with that token. If the host can't prove it has the token (it was reinstalled, or it isn't the real host), the SDK stops connecting, sets `isHostUntrusted` and falls back to the menu bar. Offer your users a way to call `registerAgain()`, which drops the token and asks the host to allow your app again.
 
 ## Other languages
 

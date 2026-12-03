@@ -2,6 +2,7 @@ import AppKit
 
 /// 줄의 내용: 맨 왼쪽 ⌃ 버튼, 앱 아이템들, 맨 오른쪽 … (OpenMenuBar 메뉴).
 /// 붙은 앱이 없으면 …만 남긴다 (설정과 종료로 가는 길).
+/// 앱 자리(TraySlotView)를 끌어 놓으면 순서를 저장하고, 파일을 놓으면 acceptsDrop인 아이템에 넘긴다.
 /// 높이는 메뉴바와 같다. 배경 모양과 불투명도는 TrayBackgroundView가 디자인 설정대로 그린다.
 /// 라이트/다크는 앱 테마(NSApp.appearance)를 따르고, 노치 디자인만 늘 어둡게 그린다.
 final class TrayBarView: NSView {
@@ -11,7 +12,10 @@ final class TrayBarView: NSView {
     var onHide: (() -> Void)?
     var onMore: ((NSView) -> Void)?
     var onMenuSelect: ((_ slotID: UUID, _ itemID: String, _ menuID: String) -> Void)?
-    var onItemClick: ((_ slotID: UUID, _ itemID: String, _ anchor: NSRect) -> Void)?
+    var onItemClick: (
+        (_ slotID: UUID, _ itemID: String, _ anchor: NSRect, _ button: String, _ modifiers: [String]) -> Void
+    )?
+    var onDrop: ((_ slotID: UUID, _ itemID: String, _ paths: [String]) -> Void)?
 
     private let stack = NSStackView()
     private let background = TrayBackgroundView()
@@ -34,6 +38,7 @@ final class TrayBarView: NSView {
             view.autoresizingMask = [.width, .height]
             addSubview(view)
         }
+        registerForDraggedTypes([TraySlotView.dragType, .fileURL])
     }
 
     /// 디자인, 위치, 불투명도를 바꾼다. 노치는 테마와 상관없이 검정이라 내용도 어둡게 그린다.
@@ -52,11 +57,17 @@ final class TrayBarView: NSView {
             stack.addArrangedSubview(hideButton())
         }
         for slot in slots {
-            for item in slot.items.prefix(TrayStore.maxItemsPerApp) {
-                stack.addArrangedSubview(button(for: item, in: slot))
-            }
+            let view = TraySlotView(slot: slot, height: buttonHeight)
+            view.onMenuSelect = { [weak self] in self?.onMenuSelect?(slot.id, $0, $1) }
+            view.onItemClick = { [weak self] in self?.onItemClick?(slot.id, $0, $1, $2, $3) }
+            stack.addArrangedSubview(view)
         }
         stack.addArrangedSubview(moreButton())
+    }
+
+    /// 허용 말풍선을 붙일 앱 자리
+    func slotView(for slotID: UUID) -> NSView? {
+        slotViews.first { $0.slot.id == slotID }
     }
 
     private var buttonHeight: CGFloat {
@@ -87,26 +98,56 @@ final class TrayBarView: NSView {
         return button
     }
 
-    private func button(for item: TrayItem, in slot: AppSlot) -> TrayButton {
-        let button = TrayButton(image: item.image, title: item.title, height: buttonHeight)
-        button.toolTip = slot.name
-        button.onClick = { [weak self] button in
-            guard let self else { return }
-            if item.sendsClick {
-                let inWindow = button.convert(button.bounds, to: nil)
-                let anchor = button.window?.convertToScreen(inWindow) ?? .zero
-                self.onItemClick?(slot.id, item.id, anchor)
-                return
+    // MARK: 끌어 놓기
+
+    private var slotViews: [TraySlotView] {
+        stack.arrangedSubviews.compactMap { $0 as? TraySlotView }
+    }
+
+    private static func contains(_ view: NSView, _ info: NSDraggingInfo) -> Bool {
+        view.bounds.contains(view.convert(info.draggingLocation, from: nil))
+    }
+
+    /// 파일을 놓을 수 있는 아이템 (acceptsDrop)
+    private func dropTarget(_ info: NSDraggingInfo) -> (slot: TraySlotView, item: TrayItemView)? {
+        for slotView in slotViews {
+            let items = slotView.arrangedSubviews.compactMap { $0 as? TrayItemView }
+            if let item = items.first(where: { $0.item.acceptsDrop && Self.contains($0, info) }) {
+                return (slotView, item)
             }
-            guard !item.menu.isEmpty else { return }
-            let builder = MenuBuilder { [weak self] menuID in
-                self?.onMenuSelect?(slot.id, item.id, menuID)
-            }
-            let point = NSPoint(x: 0, y: button.isFlipped ? button.bounds.maxY + 5 : -5)
-            button.isPressed = true
-            builder.menu(item.menu).popUp(positioning: nil, at: point, in: button)
-            button.isPressed = false
         }
-        return button
+        return nil
+    }
+
+    private func operation(for info: NSDraggingInfo) -> NSDragOperation {
+        if info.draggingPasteboard.availableType(from: [TraySlotView.dragType]) != nil {
+            return slotViews.contains { Self.contains($0, info) } ? .move : []
+        }
+        return dropTarget(info) == nil ? [] : .copy
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        operation(for: sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        operation(for: sender)
+    }
+
+    /// 앱 자리: 놓은 자리의 왼쪽 반이면 그 앞, 오른쪽 반이면 그 뒤로. 파일: 그 아이템의 앱에 drop.
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let pasteboard = sender.draggingPasteboard
+        if let key = pasteboard.string(forType: TraySlotView.dragType) {
+            guard let target = slotViews.first(where: { Self.contains($0, sender) }), target.slot.key != key else {
+                return false
+            }
+            let after = target.convert(sender.draggingLocation, from: nil).x > target.bounds.midX
+            SlotPreferences.move(key, to: target.slot.key, after: after, shown: slotViews.map(\.slot.key))
+            return true
+        }
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        guard let target = dropTarget(sender), let urls, !urls.isEmpty else { return false }
+        onDrop?(target.slot.slot.id, target.item.item.id, urls.map(\.path))
+        return true
     }
 }

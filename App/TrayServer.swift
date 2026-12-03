@@ -15,11 +15,20 @@ final class TrayServer {
         store.onMenuSelect = { [weak self] slotID, itemID, menuID in
             self?.clients[slotID]?.send(["type": "menu", "item": itemID, "id": menuID])
         }
-        store.onItemClick = { [weak self] slotID, itemID, anchor in
+        store.onItemClick = { [weak self] slotID, itemID, anchor, button, modifiers in
             let rect: [String: Any] = [
                 "x": anchor.origin.x, "y": anchor.origin.y, "w": anchor.width, "h": anchor.height,
             ]
-            self?.clients[slotID]?.send(["type": "click", "item": itemID, "button": "left", "anchor": rect])
+            self?.clients[slotID]?.send([
+                "type": "click", "item": itemID, "button": button, "modifiers": modifiers, "anchor": rect,
+            ])
+        }
+        store.onDrop = { [weak self] slotID, itemID, paths in
+            self?.clients[slotID]?.send(["type": "drop", "item": itemID, "paths": paths])
+        }
+        // 설정에서 허용을 거두거나 지우면 그 앱을 바로 줄에서 뺀다.
+        AppRegistry.shared.onRevoke = { [weak self] key in
+            self?.clients.values.filter { $0.appKey == key }.forEach { $0.close() }
         }
     }
 

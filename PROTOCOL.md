@@ -86,7 +86,9 @@ A host MUST NOT trust a name or bundle ID that a client sends. It identifies the
 3. Check its code signature and read the signing identifier (the bundle ID), the Team ID and the cdhash.
 4. The **registration key** is bundle ID + Team ID. An unsigned or ad-hoc signed client uses its cdhash in place of the Team ID. Such a client has to register again after every build, and the host SHOULD mark it as unsigned.
 
-Names and icons the host shows for a client (in the row, in tooltips, in permission prompts) MUST come from the verified bundle. A new version, name, path or icon does not change the registration key.
+The host SHOULD check the signature of the running code, as the kernel validated it, rather than the files on disk. An app that was updated or rebuilt on disk while it runs still runs its old, validly signed code, and a check against the disk would reject it until it restarts.
+
+Names and icons the host shows for a client (in the row, in tooltips, in permission prompts) MUST come from the client's bundle as the host finds it from the process, never from the client's messages. A new version, name, path or icon does not change the registration key.
 
 ## 6. Handshake
 
@@ -95,6 +97,8 @@ A client opens every connection with `hello`:
 ```json
 {"type":"hello","v":0,"sdk":"swift/0.1.0","nonce":"<16 random bytes, base64>"}
 ```
+
+`welcome` carries `nonce` and `proof` only when `status` is `known`.
 
 The host answers with `welcome`:
 
@@ -113,15 +117,15 @@ The host answers with `welcome`:
 | `denied` | The user refused this client. The host closes the connection. |
 | `unsupported` | The host doesn't speak `hello.v`. The message also lists `versions`, and the host closes the connection. |
 
-Before it sends `ready`, a host MUST accept only `hello` and `auth`, and MUST close the connection on anything else.
+Before it sends `ready`, a host MUST accept only `hello` and `auth`, and MUST close the connection on anything else. A host MUST close a connection whose `hello` has no `nonce` of exactly 16 bytes. A client MUST NOT accept `registered` or `ready` out of the order below, for example `ready` right after a `known` welcome whose proof it hasn't checked.
 
 ### 6.1 First connection
 
 1. The host asks the user whether to allow the client, showing the verified name and Team ID.
-2. If the user allows it, the host creates a token (32 random bytes), stores it for the registration key, and sends `{"type":"registered","token":"<base64>"}`, then `{"type":"ready"}`.
-3. The client stores the token in its own keychain.
+2. If the user allows it, the host creates a token (32 random bytes), stores it for the registration key, and sends `{"type":"registered","token":"<base64>"}`, then `{"type":"ready"}`. If the user refuses, the host closes the connection.
+3. The client stores the token in its own keychain, for its registration key.
 
-The host SHOULD remember both answers, so a denied client isn't asked again, and SHOULD let the user change them later. The token goes over the wire only this once.
+The host SHOULD remember both answers, so a denied client isn't asked again, and SHOULD let the user change them later. The token goes over the wire only this once. A host creates the token only when it can send it: if the client is gone by the time the user answers, or the user allows a client later in the host's settings, the host answers that client's next `hello` with `pending` and registers it right away, without asking again.
 
 ### 6.2 Later connections
 
@@ -129,9 +133,13 @@ Both sides prove they know the token without sending it:
 
 - In `welcome`, the host sends `proof = HMAC-SHA256(token, "host" + clientNonce + hostNonce)`.
 - The client checks it, then sends `{"type":"auth","proof": HMAC-SHA256(token, "app" + hostNonce + clientNonce)}`.
-- The host checks that and sends `{"type":"ready"}`.
+- The host checks that and sends `{"type":"ready"}`. If the proof is wrong, the host closes the connection.
 
-If the host's proof is wrong, or a client that holds a token gets `pending`, the client MUST NOT register again on its own. It SHOULD fall back to its own status item, and register again only when its user asks for it. A host that lost its tokens looks exactly like a fake host to the client.
+The HMAC key is the 32 raw token bytes. The message is the ASCII label (`host` or `app`) followed by the raw bytes of the two nonces, not their base64 text. `proof` is the base64 of the 32-byte HMAC. Both sides SHOULD compare proofs in constant time.
+
+If the host's proof is wrong, or a client that holds a token gets `pending`, the client MUST NOT register again on its own. It SHOULD fall back to its own status item, and register again only when its user asks for it. A host that lost its tokens looks exactly like a fake host to the client. A token stored for another registration key, such as one from an earlier build of an unsigned client, doesn't count as holding a token.
+
+A client that has no token and gets `known` can't answer. It SHOULD close the connection and fall back to its own status item. To register it again, the user removes it in the host's settings.
 
 ## 7. Messages
 
@@ -203,6 +211,16 @@ A host MUST answer an unknown `type` with `error` (code `unknown-type`) and othe
 
 **`error`** reports a broken limit or a bad message: `{"type":"error","code":"rate","message":"..."}`
 
+| `code` | Sent when |
+|---|---|
+| `unknown-type` | The message `type` is unknown |
+| `unknown-item` | `flash` or `attention` names an item that doesn't exist |
+| `icon` | A PNG icon is not a PNG, or is over the size limit. The icon is ignored |
+| `items` | The client already has the maximum number of items. The new item is ignored |
+| `rate` | A `flash` or `attention` came too soon after the previous one and was ignored |
+
+A client MUST accept codes it doesn't know.
+
 A client MUST ignore an unknown `type`.
 
 ## 8. Limits
@@ -211,7 +229,7 @@ A host MUST enforce these limits for every client. A host MAY let its user make 
 
 | What | Limit | When exceeded |
 |---|---|---|
-| Items per client | 2 | The rest fold into a `+N` entry |
+| Items per client | 2 shown, 16 kept | The rest fold into a `+N` entry. Past 16, `error` and the item is ignored |
 | Width per client | 180 pt for all its items | Titles are truncated |
 | `title` | 64 characters | Truncated |
 | PNG icon | 8 KiB, up to 64 x 64 px | `error`, icon ignored |

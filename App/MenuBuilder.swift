@@ -39,6 +39,14 @@ final class MenuBuilder: NSObject {
         return item
     }
 
+    /// 호스트가 붙이는 항목(앱 숨기기, 접힌 아이템 등). 고르면 handler를 부른다.
+    func action(_ title: String, _ handler: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = handler
+        return item
+    }
+
     /// "⌘N" 같은 표시용 단축키를 NSMenuItem 형식으로 바꾼다.
     private func applyKey(_ key: String, to item: NSMenuItem) {
         let modifiers: [Character: NSEvent.ModifierFlags] = [
@@ -55,6 +63,10 @@ final class MenuBuilder: NSObject {
         }
         item.keyEquivalent = rest.lowercased()
         item.keyEquivalentModifierMask = mask
+    }
+
+    @objc private func run(_ sender: NSMenuItem) {
+        (sender.representedObject as? () -> Void)?()
     }
 
     @objc private func select(_ sender: NSMenuItem) {

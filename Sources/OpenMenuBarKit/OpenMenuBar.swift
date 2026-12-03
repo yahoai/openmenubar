@@ -19,6 +19,9 @@ public final class OpenMenuBar {
         didSet { applyMode() }
     }
     public private(set) var isConnected = false
+    /// 호스트가 이 앱의 토큰을 증명하지 못해 연결을 멈췄다 (토큰을 잃은 호스트이거나 가짜 호스트, PROTOCOL.md 6.2).
+    /// 메뉴바 아이콘으로 돌아가 있다. 사용자가 원하면 registerAgain()으로 처음부터 다시 등록한다.
+    public private(set) var isHostUntrusted = false
     public private(set) var showsMenuBarIcon = false
     public var onShowsMenuBarIconChange: ((Bool) -> Void)?
     public var onConnectionChange: ((Bool) -> Void)?
@@ -38,6 +41,7 @@ public final class OpenMenuBar {
     private var portIndex = 0
     private var gotWelcome = false
     private var handshakeWork: DispatchWorkItem?
+    private var handshake: OpenMenuBarHandshake?
 
     public init() {}
 
@@ -68,6 +72,13 @@ public final class OpenMenuBar {
         if isConnected {
             send(["type": "remove", "item": itemID])
         }
+    }
+
+    /// isHostUntrusted일 때 사용자가 고른 경우에만 부른다. 저장한 토큰을 지우고, 호스트가 다시 허용을 묻게 한다.
+    public func registerAgain() {
+        OpenMenuBarToken.delete()
+        isHostUntrusted = false
+        reconnectNow()
     }
 
     // MARK: - 연결
@@ -104,6 +115,7 @@ public final class OpenMenuBar {
 
     private func connect(portAt index: Int = 0) {
         retryWork = nil
+        guard !isHostUntrusted else { return }
         guard index < Self.candidatePorts.count,
               let port = NWEndpoint.Port(rawValue: Self.candidatePorts[index]) else {
             scheduleRetry()
@@ -118,7 +130,9 @@ public final class OpenMenuBar {
             guard let self, let conn, conn === self.connection else { return }
             switch state {
             case .ready:
-                self.send(["type": "hello", "v": 0, "sdk": "swift/\(OpenMenuBarKitVersion.current)"])
+                guard let handshake = OpenMenuBarHandshake() else { return self.drop(conn) }
+                self.handshake = handshake
+                self.send(handshake.hello)
                 self.receive(on: conn)
                 self.armHandshakeTimeout(for: conn)
             case .failed, .waiting, .cancelled:
@@ -183,17 +197,11 @@ public final class OpenMenuBar {
     }
 
     private func handle(_ line: Data) {
-        guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return }
+        guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+              let type = json["type"] as? String else { return }
+        guard isConnected else { return handshakeStep(type, json) }
         let itemID = json["item"] as? String ?? ""
-        switch json["type"] as? String {
-        case "welcome":
-            gotWelcome = true
-            handshakeWork?.cancel()
-            handshakeWork = nil
-        case "ready":
-            retryDelay = 1
-            order.compactMap { items[$0] }.forEach { send($0.json) }
-            setConnected(true)
+        switch type {
         case "menu":
             if let menuID = json["id"] as? String {
                 onMenu?(itemID, menuID)
@@ -205,6 +213,31 @@ public final class OpenMenuBar {
             onClick?(itemID, CGRect(origin: origin, size: size))
         default:
             break
+        }
+    }
+
+    private func handshakeStep(_ type: String, _ json: [String: Any]) {
+        if type == "welcome" {
+            gotWelcome = true
+            handshakeWork?.cancel()
+            handshakeWork = nil
+        }
+        switch handshake?.receive(type, json) ?? .retry {
+        case .wait:
+            break
+        case .send(let message):
+            send(message)
+        case .ready:
+            retryDelay = 1
+            order.compactMap { items[$0] }.forEach { send($0.json) }
+            setConnected(true)
+        case .retry:
+            if let connection {
+                drop(connection)
+            }
+        case .untrusted:
+            isHostUntrusted = true
+            disconnect()
         }
     }
 

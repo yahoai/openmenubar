@@ -2,9 +2,11 @@ import AppKit
 
 /// 메뉴바 바로 아래에 붙는 줄 패널. 설정에 따라 마우스가 있는 모니터 하나, 또는 모든 모니터에 하나씩 띄운다.
 /// ⌃로 올리면 숨었다가 설정한 시간 뒤 내려오고, 숨어 있을 때 메뉴바에 hoverDwell 동안 머물면 바로 내려온다.
-/// fullScreenAuxiliary를 주지 않아서 전체화면 Space에서는 보이지 않는다.
+/// 숨어 있는 동안은 메뉴바 바로 아래에 다시 내려오기까지 남은 시간을 가는 선(줄 너비에서 줄어듦)으로 보여 준다.
+/// 줄과 선 모두 fullScreenAuxiliary를 주지 않아서 전체화면 Space에서는 보이지 않는다.
 final class TrayPanelController {
     static let hoverDwell: TimeInterval = 0.4
+    static let lineHeight: CGFloat = 2
 
     /// 모니터 하나에 붙은 줄
     private final class Row {
@@ -15,6 +17,15 @@ final class TrayPanelController {
             defer: false
         )
         let bar = TrayBarView()
+        /// 숨김 중 남은 시간 선. 클릭은 그대로 아래로 보낸다.
+        let line = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        /// 나와 있을 때의 자리. 숨어 있어도 선 위치를 잡으려고 늘 갱신한다.
+        var shownFrame = NSRect.zero
 
         init() {
             panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
@@ -26,6 +37,17 @@ final class TrayPanelController {
             panel.ignoresMouseEvents = false
             panel.hidesOnDeactivate = false
             panel.contentView = bar
+            line.level = panel.level
+            line.collectionBehavior = panel.collectionBehavior
+            line.backgroundColor = .controlAccentColor
+            line.hasShadow = false
+            line.ignoresMouseEvents = true
+            line.hidesOnDeactivate = false
+        }
+
+        func orderOut() {
+            panel.orderOut(nil)
+            line.orderOut(nil)
         }
     }
 
@@ -38,6 +60,9 @@ final class TrayPanelController {
     private var hoverStart: Date?
     private var timer: Timer?
     private var monitors: [Any] = []
+    private let allowPopover = AllowPopover()
+    /// 이미 말풍선을 보여 준 대기 자리. 사용자가 그 뒤에 줄을 숨기면 숨긴 동안은 다시 끌어내리지 않는다.
+    private var presentedPending: Set<UUID> = []
 
     init(store: TrayStore) {
         self.store = store
@@ -94,7 +119,7 @@ final class TrayPanelController {
             rows.append(makeRow())
         }
         while rows.count > screens.count {
-            rows.removeLast().panel.orderOut(nil)
+            rows.removeLast().orderOut()
         }
         shownScreens = screens.map(\.frame)
         for (row, screen) in zip(rows, screens) {
@@ -104,9 +129,10 @@ final class TrayPanelController {
                 position: TraySettings.position,
                 opacity: TraySettings.barOpacity
             )
-            row.bar.render(store.slots)
-            guard hiddenUntil == nil else { continue }
+            row.bar.render(SlotPreferences.visible(store.slots))
             let frame = Self.shownFrame(of: row.bar, on: screen)
+            row.shownFrame = frame
+            guard hiddenUntil == nil else { continue }
             row.panel.orderFrontRegardless()
             if animated {
                 animate(row.panel, to: frame, alpha: 1)
@@ -115,6 +141,30 @@ final class TrayPanelController {
                 row.panel.alphaValue = 1
             }
         }
+        // 줄 크기와 자리가 다 잡힌 뒤에 붙여야 말풍선이 제자리에 나온다
+        DispatchQueue.main.async { [weak self] in self?.updateAllowPopover() }
+    }
+
+    /// 허용을 기다리는 앱이 있으면 그 자리에서 말풍선을 연다. 처음 온 앱이면 숨어 있던 줄을 내린다.
+    /// 모니터가 여러 대면 마우스가 있는 모니터의 줄에 붙인다.
+    private func updateAllowPopover() {
+        presentedPending.formIntersection(store.slots.map(\.id))
+        guard let slot = store.slots.first(where: { $0.pendingPeer != nil }), let peer = slot.pendingPeer else {
+            allowPopover.close()
+            return
+        }
+        if hiddenUntil != nil {
+            presentedPending.contains(slot.id) ? allowPopover.close() : show()
+            return
+        }
+        presentedPending.insert(slot.id)
+        let screen = Self.screen(at: NSEvent.mouseLocation)?.frame
+        let row = rows.first { screen?.intersects($0.shownFrame) == true } ?? rows.first
+        guard let view = row?.bar.slotView(for: slot.id) else {
+            allowPopover.close()
+            return
+        }
+        allowPopover.show(slot.id, peer: peer, below: view)
     }
 
     private func makeRow() -> Row {
@@ -123,7 +173,8 @@ final class TrayPanelController {
         row.bar.onHide = { [weak self] in self?.hide() }
         row.bar.onMore = { [weak self] button in self?.showHostMenu(below: button) }
         row.bar.onMenuSelect = { store.onMenuSelect?($0, $1, $2) }
-        row.bar.onItemClick = { store.onItemClick?($0, $1, $2) }
+        row.bar.onItemClick = { store.onItemClick?($0, $1, $2, $3, $4) }
+        row.bar.onDrop = { store.onDrop?($0, $1, $2) }
         return row
     }
 
@@ -155,17 +206,24 @@ final class TrayPanelController {
 
     private func hide() {
         hiddenUntil = Date().addingTimeInterval(TraySettings.returnDelay)
+        allowPopover.close()
         for row in rows {
             switch TraySettings.hideStyle {
             case .instant:
                 row.panel.orderOut(nil)
             case .fadeUp:
                 let frame = row.panel.frame
-                animate(row.panel, to: frame.offsetBy(dx: 0, dy: frame.height + TraySettings.barStyle.gap), alpha: 0)
+                let up = frame.offsetBy(dx: 0, dy: frame.height + TraySettings.barStyle.gap)
+                // 투명해져도 창이 남아 있으면 그 자리 클릭을 가로챈다. 다 사라지면 내린다 (그 사이 다시 나왔으면 두고).
+                animate(row.panel, to: up, alpha: 0) { [weak self, weak row] in
+                    guard self?.hiddenUntil != nil else { return }
+                    row?.panel.orderOut(nil)
+                }
             }
         }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
+        updateLines()
     }
 
     /// 숨긴 뒤 방식을 바꿨어도 나오도록 layout이 먼저 앞에 둔다 (바로 숨기기는 창을 내려 둔다)
@@ -174,14 +232,33 @@ final class TrayPanelController {
         hoverStart = nil
         timer?.invalidate()
         timer = nil
+        rows.forEach { $0.line.orderOut(nil) }
         layout(animated: TraySettings.hideStyle == .fadeUp)
     }
 
-    private func animate(_ panel: NSPanel, to frame: NSRect, alpha: CGFloat) {
-        NSAnimationContext.runAnimationGroup { context in
+    private func animate(_ panel: NSPanel, to frame: NSRect, alpha: CGFloat, completion: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.25
             panel.animator().setFrame(frame, display: true)
             panel.animator().alphaValue = alpha
+        }, completionHandler: completion)
+    }
+
+    /// 남은 시간 선: 줄이 있던 자리 바로 위(메뉴바 바로 아래)에서, 줄의 붙은 쪽을 기준으로 줄어든다.
+    private func updateLines() {
+        guard let until = hiddenUntil else { return }
+        let fraction = min(max(until.timeIntervalSinceNow / TraySettings.returnDelay, 0), 1)
+        for row in rows {
+            let full = row.shownFrame
+            let width = max((full.width * fraction).rounded(), 1)
+            let x = switch TraySettings.position {
+            case .left: full.minX
+            case .center: full.midX - width / 2
+            case .right: full.maxX - width
+            }
+            let y = full.maxY + TraySettings.barStyle.gap - Self.lineHeight
+            row.line.setFrame(NSRect(x: x, y: y, width: width, height: Self.lineHeight), display: true)
+            row.line.orderFrontRegardless()
         }
     }
 
@@ -192,6 +269,7 @@ final class TrayPanelController {
             show()
             return
         }
+        updateLines()
         let mouse = NSEvent.mouseLocation
         let inMenuBar = TraySettings.hoverToReturn
             && Self.screen(at: mouse).map { mouse.y >= $0.visibleFrame.maxY } == true
