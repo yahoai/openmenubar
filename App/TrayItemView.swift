@@ -29,11 +29,10 @@ final class TrayItemView: NSView {
     private let height: CGFloat
     private let parts: [Part]
     private let spinner = NSProgressIndicator()
-    private var mouseDown: NSEvent?
-    private var blinkTimer: Timer?
-    private var isHovered = false {
+    private var mouseDown: NSEvent? {
         didSet { needsDisplay = true }
     }
+    private var blinkTimer: Timer?
 
     init(item: TrayItem, height: CGFloat) {
         self.item = item
@@ -143,10 +142,11 @@ final class TrayItemView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let blinkOn = item.isBlinking && Int(Date().timeIntervalSinceReferenceDate / Self.blinkInterval) % 2 == 0
-        if isHovered || isPressed || blinkOn {
-            let alpha: CGFloat = isPressed ? 0.16 : (blinkOn ? 0.3 : 0.09)
-            NSColor.labelColor.withAlphaComponent(alpha).setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+        // 메뉴바처럼 hover엔 그대로, 누르는 동안과 메뉴가 열려 있는 동안만 강조
+        if isPressed || mouseDown != nil {
+            TrayButton.drawHighlight(in: bounds)
+        } else if blinkOn {
+            TrayButton.drawHighlight(in: bounds, alpha: 0.3)
         }
         for (part, rect) in frames() {
             draw(part, in: rect)
@@ -221,24 +221,6 @@ final class TrayItemView: NSView {
     /// 스피너 위를 눌러도 아이템이 받는다
     override func hitTest(_ point: NSPoint) -> NSView? {
         super.hitTest(point) == nil ? nil : self
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self
-        ))
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
     }
 
     override func mouseDown(with event: NSEvent) {

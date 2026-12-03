@@ -1,8 +1,17 @@
 import AppKit
 
-/// 메뉴바 아이템처럼 생긴 버튼. 평소엔 아이콘과 글자만, hover나 메뉴가 열려 있을 땐 알약 모양 하이라이트.
+/// 메뉴바 아이템처럼 생긴 버튼. 메뉴바처럼 hover엔 그대로이고, 누르는 동안과 메뉴가 열려 있는 동안만 강조한다.
 final class TrayButton: NSButton {
     static let maxWidth: CGFloat = 180
+    /// 강조 모양. 메뉴바의 눌림 표시처럼 모서리만 살짝 둥근 사각형.
+    static let highlightRadius: CGFloat = 5
+    static let highlightAlpha: CGFloat = 0.2
+
+    /// 줄의 버튼과 아이템이 같이 쓰는 강조. alpha는 깜박임처럼 따로 정할 때만 넘긴다.
+    static func drawHighlight(in rect: NSRect, alpha: CGFloat = highlightAlpha) {
+        NSColor.labelColor.withAlphaComponent(alpha).setFill()
+        NSBezierPath(roundedRect: rect, xRadius: highlightRadius, yRadius: highlightRadius).fill()
+    }
 
     var onClick: ((TrayButton) -> Void)?
     var isPressed = false {
@@ -10,9 +19,6 @@ final class TrayButton: NSButton {
     }
 
     private let height: CGFloat
-    private var isHovered = false {
-        didSet { needsDisplay = true }
-    }
 
     init(image: NSImage?, title: String?, height: CGFloat) {
         self.height = height
@@ -42,29 +48,9 @@ final class TrayButton: NSButton {
         return NSSize(width: size.width + 20, height: size.height)
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self
-        ))
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-    }
-
     override func draw(_ dirtyRect: NSRect) {
-        if isHovered || isPressed {
-            NSColor.labelColor.withAlphaComponent(isPressed ? 0.16 : 0.09).setFill()
-            let radius = bounds.height / 2
-            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        if isPressed || isHighlighted {
+            Self.drawHighlight(in: bounds)
         }
         super.draw(dirtyRect)
     }
