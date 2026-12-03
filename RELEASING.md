@@ -8,7 +8,7 @@ This repository ships two things on separate schedules:
 | Version lives in | `Sources/OpenMenuBarKit/OpenMenuBarKitVersion.swift` | `MARKETING_VERSION` in `project.yml` |
 | Notes | `## SDK` in `CHANGELOG.md` | `## App` in `CHANGELOG.md` |
 | Script | `scripts/release-sdk.sh` | `scripts/release-app.sh` |
-| Delivered through | Swift Package Manager (git tag) | GitHub Release zip and Homebrew cask |
+| Delivered through | Swift Package Manager (git tag) | GitHub Release zip and dmg, Homebrew cask |
 
 SwiftPM only treats plain `X.Y.Z` tags as versions, so it never sees the `app-` tags.
 
@@ -51,7 +51,25 @@ packages:
 3. Commit and push to `main`.
 4. Run `scripts/release-app.sh X.Y.Z --dry-run`, then `scripts/release-app.sh X.Y.Z`.
 
-The script archives a Release build, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and staples it, zips it, tags `app-X.Y.Z`, publishes the GitHub release with the zip, and writes the Homebrew cask from `packaging/openmenubar.rb.template`.
+The script archives a Release build, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and staples it, packages it, tags `app-X.Y.Z`, publishes the GitHub release with the packages, and writes the Homebrew cask from `packaging/openmenubar.rb.template`.
+
+### Choosing formats
+
+Without `--formats` the script asks which ones to ship. Press Enter for all of them.
+
+| Format | What users get |
+|---|---|
+| `zip` | `OpenMenuBar-X.Y.Z.zip` on the GitHub release |
+| `dmg` | `OpenMenuBar-X.Y.Z.dmg` with a shortcut to Applications. The dmg is signed and notarized too |
+| `brew` | The Homebrew cask. It downloads the zip, so choosing `brew` also ships `zip` |
+
+```bash
+scripts/release-app.sh 0.2.0 --formats dmg            # dmg only
+scripts/release-app.sh 0.2.0 --formats zip,brew       # what earlier releases shipped
+scripts/release-app.sh 0.2.0 --formats dmg --local    # notarized dmg in build/release-app/, nothing published
+```
+
+`--local` builds, notarizes and packages, but doesn't tag, publish or push the cask. Use it to hand someone a build or to upload the dmg somewhere else. `--dry-run` skips notarization as well.
 
 ### One-time setup
 

@@ -1,9 +1,16 @@
 #!/bin/bash
-# Release the OpenMenuBar app: archive -> Developer ID sign -> notarize -> staple -> zip
-# -> tag app-X.Y.Z -> GitHub Release -> Homebrew cask. See RELEASING.md.
+# Release the OpenMenuBar app. See RELEASING.md.
+# archive -> Developer ID sign -> notarize -> staple -> package (zip, dmg) -> tag app-X.Y.Z
+# -> GitHub Release with the packages -> Homebrew cask.
 #
-# Usage: scripts/release-app.sh <version> [--dry-run]
-#   --dry-run  builds and signs, then stops before notarizing, tagging and publishing.
+# Usage: scripts/release-app.sh <version> [--formats zip,dmg,brew] [--local] [--dry-run]
+#   --formats  what to ship, comma separated. Asked interactively when omitted (Enter = all).
+#                zip   OpenMenuBar-X.Y.Z.zip on the GitHub release
+#                dmg   OpenMenuBar-X.Y.Z.dmg (drag to Applications), signed and notarized
+#                brew  Homebrew cask; it downloads the zip, so brew adds zip
+#   --local    build, notarize and package, but don't tag, publish or push the cask.
+#              Files stay in build/release-app/.
+#   --dry-run  build, sign and package without notarizing; nothing is tagged or published.
 #
 # Signing and notary settings come from the environment or scripts/release.local.env (not in git):
 #   SIGN_IDENTITY   SHA-1 of the "Developer ID Application" identity
@@ -18,23 +25,49 @@ cd "$ROOT"
 KEYCHAIN_TIMEOUT="${KEYCHAIN_TIMEOUT:-120}"
 tmo() { perl -e 'alarm shift; exec @ARGV' "$KEYCHAIN_TIMEOUT" "$@"; }
 
-VERSION=""; DRY=0
+ALL_FORMATS="zip,dmg,brew"
+VERSION=""; DRY=0; LOCAL=0; FORMATS=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    -*)        die "unknown option: $1" ;;
-    *)         [[ -z "$VERSION" ]] || die "unexpected argument: $1"; VERSION="$1"; shift ;;
+    --dry-run)   DRY=1; shift ;;
+    --local)     LOCAL=1; shift ;;
+    --formats)   FORMATS="${2:-}"; shift 2 ;;
+    --formats=*) FORMATS="${1#*=}"; shift ;;
+    -h|--help)   sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -*)          die "unknown option: $1" ;;
+    *)           [[ -z "$VERSION" ]] || die "unexpected argument: $1"; VERSION="$1"; shift ;;
   esac
 done
 check_semver "$VERSION"
+
+if [[ -z "$FORMATS" ]]; then
+  if [[ -t 0 ]]; then
+    echo "Formats: zip (GitHub download), dmg (drag to Applications), brew (Homebrew cask, adds zip)"
+    read -r -p "Ship which? [$ALL_FORMATS] " FORMATS
+  fi
+  FORMATS="${FORMATS:-$ALL_FORMATS}"
+fi
+FORMATS=",${FORMATS// /},"
+for f in ${FORMATS//,/ }; do
+  [[ ",$ALL_FORMATS," == *",$f,"* ]] || die "unknown format: $f (choose from $ALL_FORMATS)"
+done
+has() { [[ "$FORMATS" == *",$1,"* ]]; }
+[[ -n "${FORMATS//,/}" ]] || die "no formats chosen"
+if has brew && ! has zip; then FORMATS="${FORMATS}zip,"; echo "brew downloads the zip, so zip is added"; fi
+PUBLISH=$(( DRY == 0 && LOCAL == 0 ))
+
 TAG="app-$VERSION"
 WORK="$ROOT/build/release-app"
 APP="$WORK/OpenMenuBar.xcarchive/Products/Applications/OpenMenuBar.app"
 ZIP="$WORK/OpenMenuBar-$VERSION.zip"
+DMG="$WORK/OpenMenuBar-$VERSION.dmg"
 
-step "Preflight (tag $TAG)"
-check_git "$TAG" "$DRY"
+notarize() { # <file> : submit to Apple and wait for the result
+  xcrun notarytool submit "$1" --wait --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+}
+
+step "Preflight (tag $TAG, formats ${FORMATS:1:${#FORMATS}-2})"
+check_git "$TAG" $(( PUBLISH == 0 ))
 grep -q "MARKETING_VERSION: \"$VERSION\"" project.yml || die "MARKETING_VERSION in project.yml is not \"$VERSION\""
 NOTES="$(changelog_notes App "$VERSION")"
 [[ -n "$NOTES" ]] || die "CHANGELOG.md has no '### $VERSION' notes under '## App'"
@@ -59,41 +92,66 @@ step "Sign with Developer ID (hardened runtime, timestamp)"
 tmo codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
-if [[ $DRY -eq 1 ]]; then
-  step "Dry run: would notarize, staple, zip, tag $TAG, publish the release and update the cask"
+if [[ $DRY -eq 0 ]]; then
+  step "Notarize and staple the app"
+  ditto -c -k --keepParent "$APP" "$WORK/notarize.zip"
+  notarize "$WORK/notarize.zip"
+  xcrun stapler staple "$APP"
+  spctl -a -vv "$APP"
+fi
+
+ASSETS=()
+if has zip; then
+  step "Zip"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+  ASSETS+=("$ZIP")
+fi
+if has dmg; then
+  step "DMG"
+  STAGE="$WORK/dmg"
+  mkdir -p "$STAGE"
+  ditto "$APP" "$STAGE/OpenMenuBar.app"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -volname "OpenMenuBar $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+  tmo codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+  if [[ $DRY -eq 0 ]]; then
+    notarize "$DMG"
+    xcrun stapler staple "$DMG"
+    spctl -a -t open --context context:primary-signature -vv "$DMG"
+  fi
+  ASSETS+=("$DMG")
+fi
+for f in "${ASSETS[@]}"; do echo "$f  sha256 $(shasum -a 256 "$f" | awk '{print $1}')"; done
+
+CASK="$WORK/openmenubar.rb"
+if has brew; then
+  SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
+  sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$SHA/" packaging/openmenubar.rb.template > "$CASK"
+fi
+
+if [[ $PUBLISH -eq 0 ]]; then
+  step "Not publishing ($([[ $DRY -eq 1 ]] && echo dry run || echo local)). Files are in $WORK"
   echo "$NOTES"
   exit 0
 fi
-
-step "Notarize and staple"
-ditto -c -k --keepParent "$APP" "$WORK/notarize.zip"
-xcrun notarytool submit "$WORK/notarize.zip" --wait \
-  --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
-xcrun stapler staple "$APP"
-spctl -a -vv "$APP"
-
-step "Zip"
-ditto -c -k --keepParent "$APP" "$ZIP"
-SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
-echo "$ZIP  sha256 $SHA"
 
 step "Tag and push $TAG"
 git tag -a "$TAG" -m "OpenMenuBar $VERSION"
 git_auth push origin "$TAG"
 
 step "GitHub release"
-gh release create "$TAG" "$ZIP" --repo "$REPO" --title "OpenMenuBar $VERSION" --notes "$NOTES" --latest
+gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --title "OpenMenuBar $VERSION" --notes "$NOTES" --latest
 
-step "Homebrew cask"
-CASK="$WORK/openmenubar.rb"
-sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$SHA/" packaging/openmenubar.rb.template > "$CASK"
-if [[ -n "${TAP_DIR:-}" ]]; then
-  mkdir -p "$TAP_DIR/Casks"
-  cp "$CASK" "$TAP_DIR/Casks/openmenubar.rb"
-  git -C "$TAP_DIR" add Casks/openmenubar.rb
-  git -C "$TAP_DIR" commit -q -m "openmenubar $VERSION"
-  git_auth -C "$TAP_DIR" push -q
-  echo "Cask pushed to $TAP_DIR"
-else
-  echo "TAP_DIR not set. Copy $CASK into the tap's Casks/ folder."
+if has brew; then
+  step "Homebrew cask"
+  if [[ -n "${TAP_DIR:-}" ]]; then
+    mkdir -p "$TAP_DIR/Casks"
+    cp "$CASK" "$TAP_DIR/Casks/openmenubar.rb"
+    git -C "$TAP_DIR" add Casks/openmenubar.rb
+    git -C "$TAP_DIR" commit -q -m "openmenubar $VERSION"
+    git_auth -C "$TAP_DIR" push -q
+    echo "Cask pushed to $TAP_DIR"
+  else
+    echo "TAP_DIR not set. Copy $CASK into the tap's Casks/ folder."
+  fi
 fi
