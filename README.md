@@ -2,6 +2,8 @@
 
 A second row under the macOS menu bar. Apps put their status items there through a small local protocol, so a full menu bar or the notch no longer hides them.
 
+<p align="center"><img src="docs/images/bar.png" alt="The OpenMenuBar row under the menu bar with its menu open" width="700"></p>
+
 This repository has three parts:
 
 - [PROTOCOL.md](PROTOCOL.md): the protocol. Anyone can write a host or a client.
@@ -13,6 +15,17 @@ This repository has three parts:
 - OpenMenuBarKit 0.1.0 is released.
 - The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
 - Protocol version 0 is a draft. Registration and tokens (PROTOCOL.md section 6) are not implemented yet.
+
+## The app
+
+By default the row sits under the right end of the menu bar. Click ⋯ to open Settings, where you choose the language, the bar style and its opacity, light or dark, where the row sits, which displays it follows, how it hides, and whether to check for updates.
+
+<p align="center">
+  <img src="docs/images/settings.png" alt="OpenMenuBar Settings" width="400">
+  <img src="docs/images/bar-styles.png" alt="Bar styles: Menu Bar, Solid, Notch, Capsule and Glass" width="450">
+</p>
+
+<p align="center"><sub>Images from the design mockup. On macOS 26 and later, Glass uses the system's Liquid Glass.</sub></p>
 
 ## Using the SDK
 
