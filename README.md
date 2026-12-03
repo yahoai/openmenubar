@@ -1,6 +1,8 @@
+<p align="center"><img src="docs/images/icon.png" alt="OpenMenuBar icon" width="128"></p>
+
 # OpenMenuBar
 
-A second row under the macOS menu bar. Apps put their status items there through a small local protocol, so a full menu bar or the notch no longer hides them.
+A second row under the macOS menu bar. Apps put their status items (menu bar icons) there through a small local protocol, so a full menu bar or the MacBook notch no longer hides them. Swift apps switch over by replacing `MenuBarExtra` with `OpenMenuBarExtra`.
 
 <p align="center"><img src="docs/images/bar.png" alt="The OpenMenuBar row under the menu bar with its menu open" width="700"></p>
 
