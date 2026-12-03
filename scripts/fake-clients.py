@@ -5,9 +5,14 @@
 
 A는 이 python 프로세스가, B는 /usr/bin/nc가 소켓을 가진다. 서명이 달라 등록 키가 다르므로
 두 연결이 서로를 끊지 않는다. 호스트가 보내는 줄은 모두 출력하고, 마지막에 실패 수를 알린다.
-허용 창과 토큰(FEAT-003)이 없는 호스트 기준이다.
+
+인증(PROTOCOL.md 6): 처음이면 호스트가 pending을 보내고 줄에 허용 말풍선을 띄운다. 사람이 허용을
+누르면 받은 토큰을 ~/.cache/openmenubar-fake-clients/<번들 ID>.token 에 두고, 다음부터는 HMAC으로 붙는다.
+호스트 설정에서 지웠으면 토큰 파일도 지우거나, 다시 허용을 누르면 된다.
 """
 import base64
+import hashlib
+import hmac
 import json
 import os
 import select
@@ -19,6 +24,8 @@ import time
 import zlib
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 47621
+TOKENS = os.path.expanduser("~/.cache/openmenubar-fake-clients")
+ALLOW_WAIT = 60
 failures = 0
 
 
@@ -86,11 +93,44 @@ def connect_b():
     return Client("B", proc.stdout.fileno(), write), proc
 
 
+def wait_for(client, kind, seconds):
+    """kind가 올 때까지 기다린다. 그 사이 받은 줄을 모두 돌려준다."""
+    end, lines = time.time() + seconds, []
+    while time.time() < end and kind not in [m.get("type") for m in lines]:
+        lines += client.recv(0.5)
+    return lines
+
+
+def proof(token, label, first, second):
+    return base64.b64encode(hmac.new(token, label + first + second, hashlib.sha256).digest()).decode()
+
+
 def handshake(client):
-    client.send(type="hello", v=0, sdk="fake/0", nonce=base64.b64encode(os.urandom(16)).decode())
-    lines = client.recv(1.5)
-    types = [m.get("type") for m in lines]
-    check(types[:2] == ["welcome", "ready"] and lines[0].get("status") == "known", f"{client.name} 연결")
+    nonce = os.urandom(16)
+    client.send(type="hello", v=0, sdk="fake/0", nonce=base64.b64encode(nonce).decode())
+    welcome = next((m for m in wait_for(client, "welcome", 2) if m.get("type") == "welcome"), {})
+    status = welcome.get("status")
+    path = os.path.join(TOKENS, (welcome.get("app") or {}).get("bundleId", client.name) + ".token")
+    if status == "pending":
+        print(f"\n>>> OMB 줄에서 {client.name}({welcome['app']['name']}) 허용을 눌러 주세요 ({ALLOW_WAIT}초)\n")
+        lines = wait_for(client, "ready", ALLOW_WAIT)
+        token = next((m["token"] for m in lines if m.get("type") == "registered"), None)
+        if token:
+            os.makedirs(TOKENS, exist_ok=True)
+            with open(path, "w") as file:
+                file.write(token)
+        check(token is not None and "ready" in [m.get("type") for m in lines], f"{client.name} 등록")
+    elif status == "known" and os.path.exists(path):
+        with open(path) as file:
+            token = base64.b64decode(file.read())
+        host_nonce = base64.b64decode(welcome["nonce"])
+        expected = proof(token, b"host", nonce, host_nonce)
+        check(hmac.compare_digest(welcome["proof"], expected), f"{client.name} 호스트 proof")
+        client.send(type="auth", proof=proof(token, b"app", host_nonce, nonce))
+        check("ready" in [m.get("type") for m in wait_for(client, "ready", 2)], f"{client.name} 연결")
+    else:
+        check(False, f"{client.name} 연결 (status {status}, 토큰 파일 {'있음' if os.path.exists(path) else '없음'})")
+        sys.exit(1)
 
 
 def main():
