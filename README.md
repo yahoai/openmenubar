@@ -14,7 +14,7 @@ This repository has three parts:
 
 ## Status
 
-- OpenMenuBarKit 0.2.0 is released.
+- OpenMenuBarKit 0.3.0 is released.
 - The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
 - Protocol version 1 is a draft. It adds registration and tokens (PROTOCOL.md section 6) and starts with OpenMenuBarKit 0.2.0. Apps built with 0.1.0 speak protocol 0. The next app release answers them with `unsupported`, and they keep their own menu bar item until they update.
 
@@ -36,7 +36,7 @@ Requires macOS 14 and Swift 5.9.
 Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`, then depend on the `OpenMenuBarKit` product:
 
 ```swift
-.package(url: "https://github.com/yahoai/openmenubar", from: "0.2.0")
+.package(url: "https://github.com/yahoai/openmenubar", from: "0.3.0")
 ```
 
 ### Replace MenuBarExtra
@@ -92,6 +92,21 @@ struct SettingsView: View {
 
 The picker is localized in English, Korean, Japanese and Simplified Chinese.
 
+### Draw your own item
+
+For a view of your own, such as an animated clock face or a small chart, use `OpenMenuBarCustomItem`:
+
+```swift
+let clock = OpenMenuBarCustomItem(id: "clock", width: 86, title: "Clock", symbol: "clock") {
+    ClockFace()
+}
+clock.start()
+```
+
+The row keeps a spot that wide, and the SDK puts a window with your view over it. The window moves, fades and switches between light and dark along with the row. While ⌘ is held it lets the mouse through, so users can ⌘-drag to reorder apps as in the menu bar. When no host is running, or the host is too old to draw custom items, the same view goes into an `NSStatusItem`. `makeView:` takes an AppKit view instead of SwiftUI content, and it's called once per display, so return a new view each time.
+
+Keep a reference to the item while it should show. It has its own connection to the host, so don't use it next to `OpenMenuBarExtra` in the same app.
+
 ### Without SwiftUI
 
 `OpenMenuBar` is the client underneath. Use it on the main thread:
@@ -110,11 +125,13 @@ bar.start()
 
 The host draws the menu. To show your own window instead, use `action: .event` and handle `onClick`, which gives you the item's frame on screen.
 
+`OpenMenuBarItem` also takes `iconTemplate: false` to draw a PNG icon in its own colors and `monoDigits: true` so changing numbers don't make the item shift, and menu entries take a `symbol`. The SDK only sends these to hosts that support them ([ITEMS.md](ITEMS.md) lists them).
+
 The first time your app connects, OpenMenuBar asks the user to allow it and gives the SDK a token, which it keeps in your app's keychain. After that, the host and your app check each other with that token. If the host can't prove it has the token (it was reinstalled, or it isn't the real host), the SDK stops connecting, sets `isHostUntrusted` and falls back to the menu bar. Offer your users a way to call `registerAgain()`, which drops the token and asks the host to allow your app again.
 
 ## Other languages
 
-Clients talk to the host over TCP on `127.0.0.1`, ports 47621 to 47625, one JSON object per line. [PROTOCOL.md](PROTOCOL.md) has the details.
+Clients talk to the host over TCP on `127.0.0.1`, ports 47621 to 47625, one JSON object per line. [PROTOCOL.md](PROTOCOL.md) covers connecting and messages, and [ITEMS.md](ITEMS.md) what an item can show.
 
 ## Changes and releases
 

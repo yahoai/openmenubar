@@ -6,6 +6,8 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 ### Unreleased
 
+### 0.3.0
+
 Needs: protocol v1. On older hosts: `OpenMenuBarCustomItem` shows its view in the app's own menu bar status item, as it does when no host runs.
 
 #### Added
