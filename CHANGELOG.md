@@ -8,7 +8,7 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 - Registration and tokens (PROTOCOL.md section 6): `hello` carries a nonce, the token the host gives on first registration is kept in the app's keychain, and later connections check the host's `proof` and answer with `auth`. Needed by the next app release.
 - `OpenMenuBar.isHostUntrusted` and `registerAgain()`: when a host can't prove it has the token, the SDK stops connecting until the user asks to register again.
-- Speaks protocol version 1, so the next release is 1.0.0. When a host answers `unsupported`, the SDK falls back to its own status item and tries again only when a host starts.
+- Speaks protocol version 1, so the next release is 0.2.0. When a host answers `unsupported`, the SDK falls back to its own status item and tries again only when a host starts.
 
 ### 0.1.0
 
@@ -43,7 +43,7 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Fixed: after hiding with the fade, the invisible bar kept catching clicks where it had been.
 - Fixed: the bar stayed visible over full-screen apps. It now hides on any display a full-screen app covers, including Macs with a notch.
 - Settings are split into General, Bar and Apps tabs.
-- Speaks protocol version 1 only. Apps built with OpenMenuBarKit 0.x (protocol 0) get `unsupported` and keep their own status item until they update to OpenMenuBarKit 1.0.0.
+- Speaks protocol version 1 only. Apps built with OpenMenuBarKit 0.x (protocol 0) get `unsupported` and keep their own status item until they update to OpenMenuBarKit 0.2.0.
 
 ### 0.1.0
 

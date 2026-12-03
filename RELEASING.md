@@ -16,8 +16,9 @@ SwiftPM only treats plain `X.Y.Z` tags as versions, so it never sees the `app-` 
 
 Both follow [Semantic Versioning](https://semver.org).
 
-- The SDK's major version follows the protocol version (PROTOCOL.md section 12): protocol 1 is SDK `1.x.y`. The `0.x.y` releases spoke protocol 0.
-- A breaking change to the SDK's public API, without a protocol change, also bumps the major version.
+- While the SDK is `0.x.y`, a protocol version change (PROTOCOL.md section 12) or a breaking change to the SDK's public API bumps the minor version, as in `0.1.0` to `0.2.0`. Fixes and additive changes bump the patch version.
+- From `1.0.0` on, those breaking changes bump the major version instead.
+- Which SDK speaks which protocol version is listed in the table in PROTOCOL.md section 12.
 - The app's version is independent of the SDK. Its release notes say which protocol versions it speaks.
 
 ## Compatibility

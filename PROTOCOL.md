@@ -95,7 +95,7 @@ Names and icons the host shows for a client (in the row, in tooltips, in permiss
 A client opens every connection with `hello`:
 
 ```json
-{"type":"hello","v":1,"sdk":"swift/1.0.0","nonce":"<16 random bytes, base64>"}
+{"type":"hello","v":1,"sdk":"swift/0.2.0","nonce":"<16 random bytes, base64>"}
 ```
 
 `welcome` carries `nonce` and `proof` only when `status` is `known`.
@@ -276,7 +276,7 @@ Out of scope: malicious code that already runs as the same user. No macOS IPC ca
 | `v` | Changes | First SDK |
 |---|---|---|
 | 0 | First version. No tokens, `hello` has no `nonce`. No longer accepted: hosts answer `unsupported`. | 0.1.0 |
-| 1 | Registration, tokens and the HMAC check (section 6). | 1.0.0 |
+| 1 | Registration, tokens and the HMAC check (section 6). | 0.2.0 |
 - To change the protocol, open a pull request that adds a proposal under `docs/rfcs/`. The version only changes through a merged proposal.
 
 ## 13. Open questions
