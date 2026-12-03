@@ -1,10 +1,10 @@
 # OpenMenuBar Protocol
 
-Version 0, draft. Short name: OMB.
+Version 1. Short name: OMB.
 
 OpenMenuBar is a second row under the macOS menu bar. Apps show their status items there by talking to a **host** over a small local protocol, instead of adding another `NSStatusItem` to a menu bar that is already full or cut by the notch.
 
-This document is the protocol. Anyone can write a host or a client. This repository has the reference implementations: the OpenMenuBar app (host) and the OpenMenuBarKit Swift package (client SDK).
+This document is the protocol: how clients and hosts find each other, connect and exchange messages. What an item can show is in [ITEMS.md](ITEMS.md), which grows through features (6.3) without changing the protocol. Anyone can write a host or a client. This repository has the reference implementations: the OpenMenuBar app (host) and the OpenMenuBarKit Swift package (client SDK).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
@@ -105,6 +105,7 @@ The host answers with `welcome`:
 ```json
 {"type":"welcome","status":"known",
  "host":{"name":"OpenMenuBar","version":"0.1.0"},
+ "features":["color-icon","mono-digits"],
  "app":{"bundleId":"com.example.app","teamId":"ABCDE12345","name":"Example"},
  "nonce":"<16 random bytes, base64>",
  "proof":"<base64>"}
@@ -141,6 +142,16 @@ If the host's proof is wrong, or a client that holds a token gets `pending`, the
 
 A client that has no token and gets `known` can't answer. It SHOULD close the connection and fall back to its own status item. To register it again, the user removes it in the host's settings.
 
+### 6.3 Features
+
+`welcome` lists the item features the host implements, from [ITEMS.md](ITEMS.md) section 1.
+
+- A host MUST list every feature it implements and MAY implement any subset.
+- A client SHOULD only send the fields and messages of features the host listed. A `welcome` without `features` comes from a host that implements none.
+- A client MUST ignore feature names it doesn't know.
+
+A host that doesn't know a field ignores it (section 3), so a client that sent one anyway would get an item drawn without it. For a custom item, that is an empty item.
+
 ## 7. Messages
 
 ### 7.1 Client to host
@@ -148,43 +159,10 @@ A client that has no token and gets `known` can't answer. It SHOULD close the co
 **`set`** creates or updates an item. Fields left out keep their previous value. `null` clears a field.
 
 ```json
-{"type":"set","item":"main",
- "icon":{"symbol":"bubble.left"},
- "title":"3 sessions",
- "tooltip":"3 open sessions",
- "badge":"2",
- "progress":0.42,
- "dot":"on",
- "busy":false,
- "action":"menu",
- "menu":[{"header":"Sessions"},
-         {"id":"new","title":"New Session","key":"⌘N"},
-         {"id":"recent","title":"Recent","submenu":[{"id":"r1","title":"project-a"}]},
-         {"separator":true},
-         {"id":"notify","title":"Notifications","checked":true},
-         {"id":"sync","title":"Syncing","enabled":false}],
- "altMenu":[{"id":"close-all","title":"Close All Sessions"}],
- "acceptsDrop":false}
+{"type":"set","item":"main","icon":{"symbol":"bubble.left"},"title":"3 sessions"}
 ```
 
-| Field | Meaning |
-|---|---|
-| `item` | Item ID, unique within the connection, 1 to 32 characters |
-| `icon` | `{"symbol":"<SF Symbol name>"}` or `{"png":"<base64>"}`. A PNG is drawn as a template image: only its alpha is used, so it matches light and dark mode |
-| `title` | Text next to the icon |
-| `tooltip` | Shown on hover |
-| `badge` | Up to 3 characters, such as `"2"` or `"99+"` |
-| `progress` | 0 to 1, or `null` to hide |
-| `dot` | `"on"`, `"off"` or `null` |
-| `busy` | Shows an activity indicator |
-| `action` | `"menu"`: on click the host shows `menu`. `"event"`: the host sends `click` and the client shows its own window |
-| `menu`, `altMenu` | Menus for left and right click. The host MAY add its own entries at the end of `altMenu`, such as hiding the item |
-| `acceptsDrop` | Whether the item accepts dropped files |
-
-A menu entry is one of:
-- `{"id","title","key","checked","enabled","submenu"}`, where `key` is only a label such as `"⌘N"` and `submenu` is another list of entries
-- `{"header":"<text>"}`
-- `{"separator":true}`
+`item` is the item ID, unique within the connection, 1 to 32 characters. The other fields are in [ITEMS.md](ITEMS.md).
 
 **`remove`** deletes an item: `{"type":"remove","item":"main"}`
 
@@ -192,7 +170,7 @@ A menu entry is one of:
 
 **`attention`** makes the item blink: `{"type":"attention","item":"main"}`
 
-A host MUST answer an unknown `type` with `error` (code `unknown-type`) and otherwise ignore the message.
+Features in ITEMS.md may add messages in both directions, such as `frame` for custom items. A host MUST answer an unknown `type` with `error` (code `unknown-type`) and otherwise ignore the message.
 
 ### 7.2 Host to client
 
@@ -225,12 +203,12 @@ A client MUST ignore an unknown `type`.
 
 ## 8. Limits
 
-A host MUST enforce these limits for every client. A host MAY let its user make them stricter for a given client.
+A host MUST enforce these limits for every client, unless its user changes them. A host MAY let its user make them stricter or looser for a given client, including no limit on the number of items shown or on the width.
 
 | What | Limit | When exceeded |
 |---|---|---|
 | Items per client | 2 shown, 16 kept | The rest fold into a `+N` entry. Past 16, `error` and the item is ignored |
-| Width per client | 180 pt for all its items | Titles are truncated |
+| Width per client | 180 pt for all its items. A custom item gets the width it asks for, up to 400 pt (ITEMS.md 6.1) | Titles are truncated |
 | `title` | 64 characters | Truncated |
 | PNG icon | 8 KiB, up to 64 x 64 px | `error`, icon ignored |
 | `set` rate | 4 per second per item | Coalesced, the last value wins |
@@ -244,7 +222,7 @@ A host MUST enforce these limits for every client. A host MAY let its user make 
 - One connection per registration key. When the same client connects again, the host closes the older connection.
 - When a connection closes, the host removes that client's items right away.
 - After reconnecting, a client MUST send its whole state again, a `set` for every item.
-- Hiding the row, full-screen spaces and similar things are the host's business. Clients aren't told about them.
+- Hiding the row, full-screen spaces and similar things are the host's business. Clients aren't told about them, except through a feature that says so (custom items, ITEMS.md 6.2).
 
 ## 10. Client behavior
 
@@ -270,13 +248,14 @@ Out of scope: malicious code that already runs as the same user. No macOS IPC ca
 ## 12. Versioning and changes
 
 - `v` is an integer. Additive changes, such as new optional fields or new message types that can be ignored, keep the version. Anything else needs a new version, including any change to the handshake.
+- New item features (ITEMS.md section 7) are additive and never change `v`.
 - A host SHOULD keep accepting the previous version for at least one release after it adds a new one, so clients have time to update. When it drops a version, it MUST answer that version's `hello` with `unsupported` and the versions it speaks, never by closing silently.
 - A client that gets `unsupported` SHOULD fall back to its own status item and stop retrying until the host changes, for example on the next ready signal (4.2).
 
 | `v` | Changes | First SDK |
 |---|---|---|
 | 0 | First version. No tokens, `hello` has no `nonce`. No longer accepted: hosts answer `unsupported`. | 0.1.0 |
-| 1 | Registration, tokens and the HMAC check (section 6). | 0.2.0 |
+| 1 | Registration, tokens and the HMAC check (section 6). Later: `features` in `welcome` (6.3). | 0.2.0 |
 - To change the protocol, open a pull request that adds a proposal under `docs/rfcs/`. The version only changes through a merged proposal.
 
 ## 13. Open questions

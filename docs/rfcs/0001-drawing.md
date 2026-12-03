@@ -1,6 +1,6 @@
 # RFC 0001: Drawing
 
-- Status: draft
+- Status: accepted. The fields and messages now live in ITEMS.md, the feature rules in PROTOCOL.md 6.3
 - Protocol version: stays 1 (additive, see PROTOCOL.md section 12)
 - Tracking: FEAT-007
 
@@ -177,7 +177,7 @@ A custom item lets a client put a window over the row. Any app can already open 
 
 ## 8. Rollout
 
-1. Merge this RFC and update PROTOCOL.md (sections 7, 8, 9 and the `welcome` example in 6).
+1. Merge this RFC. Move the item fields from PROTOCOL.md into a new ITEMS.md, add this RFC's features there, and update PROTOCOL.md (6.3 features, sections 8, 9 and 12).
 2. Host: `features` and the fields in section 2, then custom items and `frame`, then the settings for limits.
 3. Swift SDK 0.3.0: the new fields, `OpenMenuBarCustomItem` and the fallbacks. The release notes say which host features each part needs.
 4. Rust SDK follows the same plan.
