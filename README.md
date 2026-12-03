@@ -15,8 +15,18 @@ This repository has three parts:
 ## Status
 
 - OpenMenuBarKit 0.3.0 is released.
-- The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
-- Protocol version 1 is a draft. It adds registration and tokens (PROTOCOL.md section 6) and starts with OpenMenuBarKit 0.2.0. Apps built with 0.1.0 speak protocol 0. The next app release answers them with `unsupported`, and they keep their own menu bar item until they update.
+- The OpenMenuBar app 0.1.0 is released ([app-0.1.0](https://github.com/yahoai/openmenubar/releases/tag/app-0.1.0)). It needs macOS 14 or later.
+- Protocol version 1 adds registration and tokens (PROTOCOL.md section 6) and starts with OpenMenuBarKit 0.2.0. Apps built with 0.1.0 speak protocol 0. The app answers them with `unsupported`, and they keep their own menu bar item until they update.
+
+### Installing the app
+
+With Homebrew:
+
+```bash
+brew install --cask yahoai/tap/openmenubar
+```
+
+Or download `OpenMenuBar-0.1.0.dmg` from the [release page](https://github.com/yahoai/openmenubar/releases/tag/app-0.1.0), open it and drag OpenMenuBar to Applications. The release also has `OpenMenuBar-0.1.0.zip`: unzip it and move OpenMenuBar.app to Applications.
 
 ## The app
 
