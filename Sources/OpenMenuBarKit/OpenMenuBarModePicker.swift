@@ -10,10 +10,10 @@ public struct OpenMenuBarModePicker: View {
     }
 
     public var body: some View {
-        Picker("Menu Bar Location", selection: $selection) {
-            Text("Automatic").tag(OpenMenuBarMode.automatic)
-            Text("Menu Bar").tag(OpenMenuBarMode.menuBar)
-            Text("OpenMenuBar").tag(OpenMenuBarMode.openMenuBar)
+        Picker(String(localized: "Menu Bar Location", bundle: .module), selection: $selection) {
+            Text("Automatic", bundle: .module).tag(OpenMenuBarMode.automatic)
+            Text("Menu Bar", bundle: .module).tag(OpenMenuBarMode.menuBar)
+            Text("OpenMenuBar", bundle: .module).tag(OpenMenuBarMode.openMenuBar)
         }
     }
 }

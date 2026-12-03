@@ -3,11 +3,12 @@ import PackageDescription
 
 let package = Package(
     name: "OpenMenuBarKit",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "OpenMenuBarKit", targets: ["OpenMenuBarKit"]),
     ],
     targets: [
-        .target(name: "OpenMenuBarKit"),
+        .target(name: "OpenMenuBarKit", resources: [.process("Resources")]),
     ]
 )

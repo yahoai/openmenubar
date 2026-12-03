@@ -3,11 +3,14 @@ import Network
 
 /// OpenMenuBar 호스트에 붙는 클라이언트. 메인 스레드에서 쓴다.
 /// showsMenuBarIcon이 true인 동안 앱은 원래 메뉴바 아이콘을 보여 주면 된다 (폴백).
-/// 호스트가 없으면 1초부터 30초까지 간격을 늘리며 다시 시도하고, 호스트가 켜지며 보내는 신호를 받으면 바로 붙는다.
+/// 호스트는 후보 포트(PROTOCOL.md 4.1)를 차례로 두드려 welcome을 준 곳으로 찾는다.
+/// 못 찾으면 1초부터 30초까지 간격을 늘리며 다시 시도하고, 호스트가 켜지며 보내는 신호를 받으면 바로 찾는다.
 public final class OpenMenuBar {
-    public static let port: NWEndpoint.Port = 47621
+    public static let candidatePorts: [UInt16] = [47621, 47622, 47623, 47624, 47625]
+    /// 이 시간 안에 welcome이 안 오면 규약을 모르는 프로그램으로 보고 다음 포트로 넘어간다.
+    static let handshakeTimeout: TimeInterval = 0.5
     /// 호스트가 켜질 때 보내는 신호. userInfo가 없어서 sandbox 앱도 받을 수 있다.
-    public static let hostReadyNotification = Notification.Name("com.kolee.openmenubar.ready")
+    public static let hostReadyNotification = Notification.Name("openmenubar.host.ready")
     static let maxRetryDelay: TimeInterval = 30
     /// 끊긴 뒤 이 시간 안에 다시 붙으면 메뉴바 아이콘을 띄우지 않는다 (깜박임 방지).
     static let fallbackGrace: TimeInterval = 2
@@ -32,6 +35,9 @@ public final class OpenMenuBar {
     private var graceWork: DispatchWorkItem?
     private var isStarted = false
     private var readyObserver: NSObjectProtocol?
+    private var portIndex = 0
+    private var gotWelcome = false
+    private var handshakeWork: DispatchWorkItem?
 
     public init() {}
 
@@ -96,17 +102,25 @@ public final class OpenMenuBar {
         setConnected(false)
     }
 
-    private func connect() {
+    private func connect(portAt index: Int = 0) {
         retryWork = nil
-        let conn = NWConnection(host: "127.0.0.1", port: Self.port, using: .tcp)
+        guard index < Self.candidatePorts.count,
+              let port = NWEndpoint.Port(rawValue: Self.candidatePorts[index]) else {
+            scheduleRetry()
+            return
+        }
+        portIndex = index
+        gotWelcome = false
+        let conn = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
         connection = conn
         buffer = Data()
         conn.stateUpdateHandler = { [weak self, weak conn] state in
             guard let self, let conn, conn === self.connection else { return }
             switch state {
             case .ready:
-                self.send(["type": "hello", "v": 0, "sdk": "swift/0.0.2"])
+                self.send(["type": "hello", "v": 0, "sdk": "swift/\(OpenMenuBarKitVersion.current)"])
                 self.receive(on: conn)
+                self.armHandshakeTimeout(for: conn)
             case .failed, .waiting, .cancelled:
                 self.drop(conn)
             default:
@@ -116,11 +130,28 @@ public final class OpenMenuBar {
         conn.start(queue: .main)
     }
 
+    private func armHandshakeTimeout(for conn: NWConnection) {
+        let work = DispatchWorkItem { [weak self] in self?.drop(conn) }
+        handshakeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.handshakeTimeout, execute: work)
+    }
+
+    /// welcome 전에 끊기면 그 포트는 호스트가 아니므로 다음 후보로, welcome 뒤에 끊기면 처음부터 다시 찾는다.
     private func drop(_ conn: NWConnection) {
         guard conn === connection else { return }
         connection = nil
         conn.cancel()
+        handshakeWork?.cancel()
+        handshakeWork = nil
+        if !gotWelcome && portIndex + 1 < Self.candidatePorts.count {
+            connect(portAt: portIndex + 1)
+            return
+        }
         setConnected(false)
+        scheduleRetry()
+    }
+
+    private func scheduleRetry() {
         guard mode != .menuBar else { return }
         let work = DispatchWorkItem { [weak self] in self?.connect() }
         retryWork = work
@@ -155,6 +186,10 @@ public final class OpenMenuBar {
         guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return }
         let itemID = json["item"] as? String ?? ""
         switch json["type"] as? String {
+        case "welcome":
+            gotWelcome = true
+            handshakeWork?.cancel()
+            handshakeWork = nil
         case "ready":
             retryDelay = 1
             order.compactMap { items[$0] }.forEach { send($0.json) }
