@@ -3,3 +3,9 @@ build/
 *.xcodeproj
 .swiftpm/
 scripts/release.local.env
+
+# Local only: agent config, work tracking, notes
+.claude/
+.workflow/
+CLAUDE.md
+docs/implementation-notes.ko.md
