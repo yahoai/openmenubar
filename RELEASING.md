@@ -39,6 +39,30 @@ Apps built with an older SDK keep running on users' Macs long after a new host s
 
 The script checks the branch, a clean tree, the version constant and the changelog, builds in release mode and lints with `--strict`. Then it tags, pushes the tag and creates the GitHub release.
 
+### SDK release notes
+
+Every SDK version under `## SDK` in `CHANGELOG.md` uses the same shape, so developers can tell at a glance whether they need to do anything:
+
+```markdown
+### X.Y.Z
+
+Needs: protocol v1. On older hosts: everything works; `timer` falls back to the SDK updating the title.
+
+#### Added
+#### Changed
+#### Deprecated
+#### Removed
+#### Fixed
+
+#### Upgrading
+Nothing to change from 0.2.0.
+```
+
+- `Needs:` and `#### Upgrading` are required; the script stops without them. Leave out the other headings when they're empty.
+- `Needs:` names the protocol version and says what happens on a host that's older than this SDK.
+- `#### Upgrading` says what to change in code coming from the previous version, with a before and after snippet when an API changed. When nothing changes, say so.
+- Don't remove or rename a public API in the same release that replaces it. Mark the old one `@available(*, deprecated, renamed: "...")` and remove it in a later minor release, so apps get a build warning first.
+
 Apps depend on it with:
 
 ```swift

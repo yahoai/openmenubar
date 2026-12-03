@@ -26,6 +26,8 @@ grep -q "static let current = \"$VERSION\"" Sources/OpenMenuBarKit/OpenMenuBarKi
   || die "OpenMenuBarKitVersion.current is not \"$VERSION\""
 NOTES="$(changelog_notes SDK "$VERSION")"
 [[ -n "$NOTES" ]] || die "CHANGELOG.md has no '### $VERSION' notes under '## SDK'"
+grep -q '^Needs: ' <<<"$NOTES" || die "'### $VERSION' notes need a 'Needs:' line (see RELEASING.md, SDK release notes)"
+grep -q '^#### Upgrading' <<<"$NOTES" || die "'### $VERSION' notes need a '#### Upgrading' section (see RELEASING.md, SDK release notes)"
 
 step "Build and lint"
 swift build -c release
