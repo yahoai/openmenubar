@@ -2,10 +2,9 @@ import AppKit
 
 /// 줄의 내용: 맨 왼쪽 ⌃ 버튼, 앱 아이템들, 맨 오른쪽 … (OpenMenuBar 메뉴).
 /// 붙은 앱이 없으면 …만 남긴다 (설정과 종료로 가는 길).
-/// 메뉴바 오른쪽 끝에 매달린 탭 모양: 높이는 메뉴바와 같고, 왼쪽 아래만 둥글다. 라이트/다크는 시스템을 따른다.
+/// 높이는 메뉴바와 같다. 배경 모양과 불투명도는 TrayBackgroundView가 디자인 설정대로 그린다.
+/// 라이트/다크는 앱 테마(NSApp.appearance)를 따르고, 노치 디자인만 늘 어둡게 그린다.
 final class TrayBarView: NSView {
-    static let cornerRadius: CGFloat = 10
-
     /// 메뉴바 높이. 컨트롤러가 화면에 맞춰 정한다.
     var height: CGFloat = 24
 
@@ -15,6 +14,7 @@ final class TrayBarView: NSView {
     var onItemClick: ((_ slotID: UUID, _ itemID: String, _ anchor: NSRect) -> Void)?
 
     private let stack = NSStackView()
+    private let background = TrayBackgroundView()
 
     /// 패널 너비. 배경이 내용을 감싸므로 스택 크기로 정한다.
     var preferredWidth: CGFloat {
@@ -28,20 +28,18 @@ final class TrayBarView: NSView {
         stack.spacing = 2
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 8)
 
-        let effect = NSVisualEffectView()
-        effect.material = .menu
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = Self.cornerRadius
-        effect.layer?.cornerCurve = .continuous
-        effect.layer?.maskedCorners = [.layerMinXMinYCorner]
-        effect.frame = bounds
-        effect.autoresizingMask = [.width, .height]
-        stack.frame = effect.bounds
-        stack.autoresizingMask = [.width, .height]
-        effect.addSubview(stack)
-        addSubview(effect)
+        // 배경과 스택은 형제: 불투명도가 배경에만 걸리게
+        for view in [background, stack] as [NSView] {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            addSubview(view)
+        }
+    }
+
+    /// 디자인, 위치, 불투명도를 바꾼다. 노치는 테마와 상관없이 검정이라 내용도 어둡게 그린다.
+    func applyLook(style: TraySettings.BarStyle, position: TraySettings.Position, opacity: CGFloat) {
+        appearance = style == .notch ? NSAppearance(named: .darkAqua) : nil
+        background.apply(style: style, position: position, opacity: opacity, height: height)
     }
 
     required init?(coder: NSCoder) {
@@ -67,18 +65,20 @@ final class TrayBarView: NSView {
 
     private func hideButton() -> TrayButton {
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-        let chevron = NSImage(systemSymbolName: "chevron.compact.up", accessibilityDescription: "올리기")?
+        let label = String(localized: "Hide")
+        let chevron = NSImage(systemSymbolName: "chevron.compact.up", accessibilityDescription: label)?
             .withSymbolConfiguration(config)
         let button = TrayButton(image: chevron, title: nil, height: buttonHeight)
         button.contentTintColor = .tertiaryLabelColor
-        button.toolTip = "위로 올리기"
+        button.toolTip = String(localized: "Hide for a While")
         button.onClick = { [weak self] _ in self?.onHide?() }
         return button
     }
 
     private func moreButton() -> TrayButton {
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-        let ellipsis = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "OpenMenuBar 메뉴")?
+        let label = String(localized: "OpenMenuBar Menu")
+        let ellipsis = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: label)?
             .withSymbolConfiguration(config)
         let button = TrayButton(image: ellipsis, title: nil, height: buttonHeight)
         button.contentTintColor = .secondaryLabelColor

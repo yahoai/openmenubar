@@ -1,16 +1,17 @@
 import Foundation
 import Network
 
-/// 127.0.0.1:47621에서 앱 연결을 받는다. 앱끼리는 통신하지 않고, 이벤트는 그 아이템을 가진 연결로만 간다.
+/// 127.0.0.1의 후보 포트 하나에서 앱 연결을 받는다. 포트는 HostProbe가 고른다.
+/// 앱끼리는 통신하지 않고, 이벤트는 그 아이템을 가진 연결로만 간다.
 final class TrayServer {
-    static let port: NWEndpoint.Port = 47621
-
+    private let port: UInt16
     private let store: TrayStore
     private var listener: NWListener?
     private var clients: [UUID: ClientConnection] = [:]
 
-    init(store: TrayStore) {
+    init(store: TrayStore, port: UInt16) {
         self.store = store
+        self.port = port
         store.onMenuSelect = { [weak self] slotID, itemID, menuID in
             self?.clients[slotID]?.send(["type": "menu", "item": itemID, "id": menuID])
         }
@@ -23,8 +24,9 @@ final class TrayServer {
     }
 
     func start() {
+        guard let endpointPort = NWEndpoint.Port(rawValue: port) else { return }
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: Self.port)
+        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: endpointPort)
         params.allowLocalEndpointReuse = true
         do {
             listener = try NWListener(using: params)
@@ -32,8 +34,8 @@ final class TrayServer {
             NSLog("OpenMenuBar: listener 생성 실패 \(error)")
             return
         }
-        listener?.stateUpdateHandler = { state in
-            NSLog("OpenMenuBar: listener \(state)")
+        listener?.stateUpdateHandler = { [unowned self] state in
+            NSLog("OpenMenuBar: listener \(state) port=\(self.port)")
             if case .ready = state {
                 Self.announceReady()
             }
@@ -46,7 +48,7 @@ final class TrayServer {
     /// userInfo가 없는 신호라 sandbox 앱도 받을 수 있다.
     private static func announceReady() {
         DistributedNotificationCenter.default().postNotificationName(
-            Notification.Name("com.kolee.openmenubar.ready"),
+            HostProtocol.readyNotification,
             object: nil,
             userInfo: nil,
             deliverImmediately: true
@@ -54,7 +56,7 @@ final class TrayServer {
     }
 
     private func accept(_ connection: NWConnection) {
-        let client = ClientConnection(connection: connection, store: store)
+        let client = ClientConnection(connection: connection, store: store, serverPort: port)
         clients[client.id] = client
         client.onIdentified = { [weak self] client in self?.closeDuplicates(of: client) }
         client.onClose = { [weak self] id in self?.clients[id] = nil }

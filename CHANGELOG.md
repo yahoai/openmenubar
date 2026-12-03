@@ -23,6 +23,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 ### Unreleased
 
 - Settings window from ⋯ > Settings… (⌘,): language (English by default, Korean, Japanese, Simplified Chinese or the system language, applied after a restart), appearance (system, light, dark), position under the menu bar (left, center, right), return delay, hover return and launch at login. The last three moved here from the ⋯ menu.
+- Bar style (menu bar, solid, notch, capsule, glass; glass uses Liquid Glass on macOS 26 and later), background opacity from 30% to 100%, and how the bar hides (fade out upward or hide instantly).
+- Multiple displays: the bar follows the display with the pointer, or shows on every display (Settings > Displays).
 - Update check: looks for a newer `app-X.Y.Z` release on GitHub at launch and once a day (can be turned off), or right away from ⋯ > Check for Updates…. Download opens the release page.
 - App icon.
 

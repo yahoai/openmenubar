@@ -1,0 +1,29 @@
+import Foundation
+
+/// 규약(PROTOCOL.md)에서 모든 구현이 함께 쓰는 고정값과 이 호스트의 정보.
+enum HostProtocol {
+    static let candidatePorts: [UInt16] = [47621, 47622, 47623, 47624, 47625]
+    static let readyNotification = Notification.Name("openmenubar.host.ready")
+    static let urlScheme = "openmenubar-host"
+    static let versions = [0]
+    /// probe에 이 시간 안에 답이 없으면 규약을 모르는 프로그램으로 본다.
+    static let probeTimeout: TimeInterval = 0.5
+
+    static var name: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "OpenMenuBar"
+    }
+
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    }
+
+    /// welcome에 넣는 호스트 정보
+    static var info: [String: Any] {
+        ["name": name, "version": version]
+    }
+
+    /// probe에 대한 답 (PROTOCOL.md 4.3)
+    static var hostMessage: [String: Any] {
+        ["type": "host", "name": name, "version": version, "versions": versions]
+    }
+}

@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.kolee
   deploymentTarget:
     macOS: "14.0"
-  developmentLanguage: ko
+  developmentLanguage: en
 
 settings:
   base:
@@ -15,11 +15,15 @@ targets:
     platform: macOS
     sources:
       - path: App
+        excludes:
+          - Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kolee.openmenubar
         PRODUCT_NAME: OpenMenuBar
         GENERATE_INFOPLIST_FILE: YES
+        # 생성되는 Info.plist에 openmenubar-host URL 스킴(PROTOCOL.md 4.4)을 합친다
+        INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_NSPrincipalClass: NSApplication
         CODE_SIGN_STYLE: Automatic
@@ -27,3 +31,5 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: 1
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
