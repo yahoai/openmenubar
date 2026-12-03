@@ -28,6 +28,10 @@ public final class OpenMenuBar {
     public var onMenu: ((_ itemID: String, _ menuID: String) -> Void)?
     /// action이 event인 아이템을 눌렀을 때. anchor는 아이템의 화면 좌표 (AppKit 전역 좌표).
     public var onClick: ((_ itemID: String, _ anchor: CGRect) -> Void)?
+    /// custom 아이템의 칸이 바뀌었을 때 (ITEMS.md 6.2)
+    public var onFrame: ((_ itemID: String, _ frame: OpenMenuBarFrame) -> Void)?
+    /// 지금 붙은 호스트가 welcome에서 알린 아이템 기능 (PROTOCOL.md 6.3). 연결이 없으면 비어 있다.
+    public private(set) var hostFeatures: Set<String> = []
 
     private var items: [String: OpenMenuBarItem] = [:]
     private var order: [String] = []
@@ -61,9 +65,19 @@ public final class OpenMenuBar {
             order.append(item.id)
         }
         items[item.id] = item
-        if isConnected {
+        if isConnected && canSend(item) {
             send(item.json)
         }
+    }
+
+    /// 지금 호스트가 그 기능을 그리는지. custom이 없으면 OpenMenuBarCustomItem은 메뉴바에 그린다.
+    public func supports(_ feature: String) -> Bool {
+        hostFeatures.contains(feature)
+    }
+
+    /// 호스트가 모르는 custom 아이템은 보내지 않는다. 보내면 빈 아이템이나 아이콘만 남는다 (PROTOCOL.md 6.3).
+    private func canSend(_ item: OpenMenuBarItem) -> Bool {
+        item.customWidth == nil || supports("custom")
     }
 
     public func remove(_ itemID: String) {
@@ -211,6 +225,8 @@ public final class OpenMenuBar {
             let origin = CGPoint(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0)
             let size = CGSize(width: anchor["w"] ?? 0, height: anchor["h"] ?? 0)
             onClick?(itemID, CGRect(origin: origin, size: size))
+        case "frame":
+            onFrame?(itemID, OpenMenuBarFrame(json))
         default:
             break
         }
@@ -218,6 +234,7 @@ public final class OpenMenuBar {
 
     private func handshakeStep(_ type: String, _ json: [String: Any]) {
         if type == "welcome" {
+            hostFeatures = Set(json["features"] as? [String] ?? [])
             gotWelcome = true
             handshakeWork?.cancel()
             handshakeWork = nil
@@ -229,7 +246,7 @@ public final class OpenMenuBar {
             send(message)
         case .ready:
             retryDelay = 1
-            order.compactMap { items[$0] }.forEach { send($0.json) }
+            order.compactMap { items[$0] }.filter(canSend).forEach { send($0.json) }
             setConnected(true)
         case .retry:
             if let connection {
@@ -254,6 +271,9 @@ public final class OpenMenuBar {
 
     private func setConnected(_ value: Bool) {
         guard isConnected != value else { return }
+        if !value {
+            hostFeatures = []
+        }
         isConnected = value
         onConnectionChange?(value)
         updateMenuBarIcon()

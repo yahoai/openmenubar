@@ -6,6 +6,15 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 ### Unreleased
 
+Needs: protocol v1. On older hosts: `OpenMenuBarCustomItem` shows its view in the app's own menu bar status item, as it does when no host runs.
+
+#### Added
+- `OpenMenuBarCustomItem`: an item the app draws itself, with any AppKit or SwiftUI view. When the host lists the `custom` feature (ITEMS.md 6), the SDK keeps a window over the item's spot in the row and moves, fades and recolors it with the row. Otherwise the same view goes into an `NSStatusItem`. While ⌘ is held the window lets the mouse through, so ⌘ drag reorders apps as in the menu bar. An app has one connection to the host, so use it on its own, not next to `OpenMenuBarExtra`.
+- For the low-level client: `OpenMenuBar.hostFeatures`, `supports(_:)`, `onFrame` with `OpenMenuBarFrame`, and `OpenMenuBarItem.customWidth`. Custom items are never sent to a host that doesn't list `custom`.
+
+#### Upgrading
+Nothing to change from 0.2.0.
+
 ### 0.2.0
 
 - Registration and tokens (PROTOCOL.md section 6): `hello` carries a nonce, the token the host gives on first registration is kept in the app's keychain, and later connections check the host's `proof` and answer with `auth`.
@@ -32,6 +41,7 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Color icons: a PNG icon with `"template": false` is drawn in its own colors.
 - `monoDigits` gives every digit in the title the same width, so a changing number doesn't make the item shift.
 - Menu entries can have an icon, in the same shape as the item's.
+- Fixed: titles that fit but are narrower than 12 pt, such as a single digit, weren't drawn.
 - Custom items (ITEMS.md 6): an item with `custom.width` gets an empty spot in the row, up to 400 pt, and its app gets `frame` messages with the spot's screen position, the row's light or dark look, and the row's moves, hides and returns, so the app can draw there with its own window. The row's own animations start 50 ms after the message, with the same duration and curve.
 - Settings window from ⋯ > Settings… (⌘,): language (English by default, Korean, Japanese, Simplified Chinese or the system language, applied after a restart), appearance (system, light, dark), position under the menu bar (left, center, right), return delay, hover return and launch at login. The last three moved here from the ⋯ menu.
 - Bar style (menu bar, solid, notch, capsule, glass; glass uses Liquid Glass on macOS 26 and later), background opacity from 30% to 100%, and how the bar hides (fade out upward or hide instantly).

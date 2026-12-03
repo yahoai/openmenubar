@@ -14,6 +14,9 @@ public struct OpenMenuBarItem {
     public var title: String?
     public var menu: [OpenMenuBarMenuEntry]
     public var action: Action
+    /// 있으면 custom 아이템: 호스트는 이 너비의 빈칸을 두고 앱이 그 위에 직접 그린다 (ITEMS.md 6).
+    /// 보통은 OpenMenuBarCustomItem이 채운다.
+    public var customWidth: CGFloat?
 
     public init(
         id: String,
@@ -21,7 +24,8 @@ public struct OpenMenuBarItem {
         png: Data? = nil,
         title: String? = nil,
         menu: [OpenMenuBarMenuEntry] = [],
-        action: Action = .menu
+        action: Action = .menu,
+        customWidth: CGFloat? = nil
     ) {
         self.id = id
         self.symbol = symbol
@@ -29,6 +33,7 @@ public struct OpenMenuBarItem {
         self.title = title
         self.menu = menu
         self.action = action
+        self.customWidth = customWidth
     }
 
     var json: [String: Any] {
@@ -38,7 +43,7 @@ public struct OpenMenuBarItem {
         } else if let png {
             icon = ["png": png.base64EncodedString()]
         }
-        return [
+        var json: [String: Any] = [
             "type": "set",
             "item": id,
             "icon": icon,
@@ -46,5 +51,10 @@ public struct OpenMenuBarItem {
             "menu": menu.map(\.json),
             "action": action.rawValue,
         ]
+        // feature가 없는 호스트에는 아예 보내지 않으므로 (OpenMenuBar.canSend) null로 지울 일이 없다
+        if let customWidth {
+            json["custom"] = ["width": customWidth]
+        }
+        return json
     }
 }

@@ -164,8 +164,9 @@ final class TrayItemView: NSView {
         case .icon(let image):
             Self.tinted(image).draw(in: rect)
         case .title(let text):
-            // 말줄임표도 못 그릴 만큼 좁으면 글자를 빼서 반쪽 글자가 보이지 않게
-            guard rect.width >= 12 else { return }
+            // 잘려야 하는데 말줄임표도 못 그릴 만큼 좁으면 글자를 빼서 반쪽 글자가 보이지 않게.
+            // 다 들어가는 짧은 글자("3", "B")는 좁아도 그린다.
+            guard rect.width >= 12 || rect.width >= naturalWidth(of: part) else { return }
             NSAttributedString(string: text, attributes: titleAttributes).draw(in: rect)
         case .progress(let value):
             let radius = rect.height / 2
