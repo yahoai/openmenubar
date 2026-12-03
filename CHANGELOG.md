@@ -40,41 +40,16 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 
 ### Unreleased
 
-- `welcome` lists the item features the host draws (PROTOCOL.md 6.3, ITEMS.md): `color-icon`, `mono-digits` and `menu-icon`.
-- Color icons: a PNG icon with `"template": false` is drawn in its own colors.
-- `monoDigits` gives every digit in the title the same width, so a changing number doesn't make the item shift.
-- Menu entries can have an icon, in the same shape as the item's.
-- Settings > Apps: each app has a menu for its width in the row (default 180 pt, 120, 240, 360 or no limit) and how many items it shows (default 2, 1, 3, 4 or no limit). A width you set also narrows the app's custom items.
-- Fixed: the host could crash the first time a SwiftUI popover drew text, because a settings change notification came in during the layout and laid the row out again.
-- Fixed: titles that fit but are narrower than 12 pt, such as a single digit, weren't drawn.
-- Custom items (ITEMS.md 6): an item with `custom.width` gets an empty spot in the row, up to 400 pt, and its app gets `frame` messages with the spot's screen position, the row's light or dark look, and the row's moves, hides and returns, so the app can draw there with its own window. The row's own animations start 50 ms after the message, with the same duration and curve.
-- Settings window from ⋯ > Settings… (⌘,): language (English by default, Korean, Japanese, Simplified Chinese or the system language, applied after a restart), appearance (system, light, dark), position under the menu bar (left, center, right), return delay, hover return and launch at login. The last three moved here from the ⋯ menu.
-- Bar style (menu bar, solid, notch, capsule, glass; glass uses Liquid Glass on macOS 26 and later), background opacity from 30% to 100%, and how the bar hides (fade out upward or hide instantly).
-- Multiple displays: the bar follows the display with the pointer, or shows on every display (Settings > Displays).
-- Update check: looks for a newer `app-X.Y.Z` release on GitHub at launch and once a day (can be turned off), or right away from ⋯ > Check for Updates…. Download opens the release page.
-- App icon.
-- Asks before a new app shows items: the app gets a waiting spot in the row, and a popover below it shows its name, icon, bundle ID and Team ID, or a note that it's unsigned. Answers are kept; Settings > Apps can turn an app off or remove it.
-- Tokens and the HMAC check from PROTOCOL.md section 6.
-- Signatures are checked on the running code as the kernel validated it, so an app updated or rebuilt on disk while it runs is no longer rejected until it restarts.
-- Items draw `tooltip`, `badge`, `progress`, `dot` and `busy`, show flash text in place of the title and blink for attention.
-- Right click shows `altMenu` followed by "Hide <App>". Items without `altMenu` send `click` with `button: "right"`. Clicks carry modifier keys.
-- Drag an app's items to reorder apps; the order is kept per app. Hidden apps are listed in Settings > Hidden Apps to show them again.
-- Per-app limits in the row: the first 2 items, the rest folded into a `+N` menu, at most 180 pt per app with titles truncated.
-- Files dropped on an item with `acceptsDrop` are passed to its app.
-- While the bar is hidden, a thin line under the menu bar shows the time left before it returns.
-- Fixed: after hiding with the fade, the invisible bar kept catching clicks where it had been.
-- Fixed: the bar stayed visible over full-screen apps. It now hides on any display a full-screen app covers, including Macs with a notch.
-- Settings are split into General, Bar and Apps tabs.
-- Speaks protocol version 1 only. Apps built with OpenMenuBarKit 0.x (protocol 0) get `unsupported` and keep their own status item until they update to OpenMenuBarKit 0.2.0.
-
 ### 0.1.0
 
-First release.
+First release. Speaks protocol version 1 ([PROTOCOL.md](PROTOCOL.md)) and draws the item features in [ITEMS.md](ITEMS.md): `color-icon`, `mono-digits`, `menu-icon` and `custom`. Apps built with OpenMenuBarKit 0.1.0 (protocol 0) get `unsupported` and keep their own status item until they update to 0.2.0 or later.
 
-- Row under the right end of the menu bar, as tall as the menu bar. Slides up on ⌃ and comes back after a set time, or right away when the pointer reaches the menu bar. Hidden in full-screen spaces.
-- Items with template icons, titles and menus. `action: "event"` items send `click` with the item's frame.
-- ⋯ menu with hide, about and quit.
-- Protocol version 0 host: candidate ports 47621 to 47625, `probe`, one host at a time, `openmenubar-host` URL scheme, peers identified by code signature.
+- The row sits under the menu bar and is as tall as it, on the right by default (left or center in Settings). It follows the display with the pointer or shows on every display, and hides on any display a full-screen app covers.
+- ⌃ slides the row up (or hides it instantly) for a set time, and a thin line under the menu bar shows the time left. Resting the pointer on the menu bar brings it back early.
+- Items show icons (SF Symbols or PNG, as templates or in their own colors), titles (with `monoDigits` for changing numbers), tooltips, badges, progress, a dot, a spinner, flash text and attention blinks. Menus have icons, submenus and shortcut labels. Right click shows `altMenu` followed by "Hide <App>". `action: "event"` items send `click` with the item's frame and the modifier keys, and items with `acceptsDrop` take dropped files.
+- Custom items: an empty spot up to 400 pt wide that the app draws in with its own window. `frame` messages keep that window on the spot as the row moves, hides, comes back or switches between light and dark.
+- Each app shows its first 2 items with a `+N` menu for the rest, within 180 pt. Both limits can be changed or lifted per app in Settings > Apps. Drag an app's items (⌘-drag on a custom item) to reorder apps. Apps hidden from the right-click menu can be shown again in Settings.
+- Before a new app shows items, a popover under its waiting spot shows its name, icon, bundle ID and Team ID, or that it's unsigned. Answers are kept and can be changed in Settings > Apps. Registered apps and the host then check each other with a token (PROTOCOL.md section 6). Signatures are read from the running code, so an app rebuilt on disk while it runs isn't rejected.
+- Settings (⋯ > Settings…, ⌘,): language, light or dark, bar style (menu bar, solid, notch, capsule, or glass with Liquid Glass on macOS 26 and later) and opacity, position, displays, how the bar hides, return delay, launch at login and update checks.
+- Checks GitHub for a newer release at launch and once a day, or from ⋯ > Check for Updates….
 - Localized in English, Korean, Japanese and Simplified Chinese.
-
-Not yet implemented: registration prompt, token and `auth` (PROTOCOL.md section 6), badge, progress, dot and busy drawing, per-client limits.
