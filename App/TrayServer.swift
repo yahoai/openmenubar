@@ -26,6 +26,9 @@ final class TrayServer {
         store.onDrop = { [weak self] slotID, itemID, paths in
             self?.clients[slotID]?.send(["type": "drop", "item": itemID, "paths": paths])
         }
+        store.onFrame = { [weak self] slotID, message in
+            self?.clients[slotID]?.send(message)
+        }
         // 설정에서 허용을 거두거나 지우면 그 앱을 바로 줄에서 뺀다.
         AppRegistry.shared.onRevoke = { [weak self] key in
             self?.clients.values.filter { $0.appKey == key }.forEach { $0.close() }

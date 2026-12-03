@@ -7,6 +7,7 @@ import AppKit
 final class TrayPanelController {
     static let hoverDwell: TimeInterval = 0.4
     static let lineHeight: CGFloat = 2
+    static let animationDuration: TimeInterval = 0.25
 
     /// 모니터 하나에 붙은 줄
     private final class Row {
@@ -63,6 +64,7 @@ final class TrayPanelController {
     private var timer: Timer?
     private var monitors: [Any] = []
     private let allowPopover = AllowPopover()
+    private let customFrames = CustomFrames()
     /// 이미 말풍선을 보여 준 대기 자리. 사용자가 그 뒤에 줄을 숨기면 숨긴 동안은 다시 끌어내리지 않는다.
     private var presentedPending: Set<UUID> = []
 
@@ -70,6 +72,13 @@ final class TrayPanelController {
         self.store = store
         hostMenu.onHide = { [weak self] in self?.hide() }
         store.onChange = { [weak self] in self?.refresh() }
+        customFrames.send = { [weak store] in store?.onFrame?($0, $1) }
+        // 시스템 라이트/다크가 바뀌면 custom 아이템에 새 모양을 알린다. 모양은 알림 뒤에 바뀐다.
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.refresh() }
+        }
         // 화면이 바뀌거나 설정 창에서 값을 바꾸면 다시 붙인다
         for name in [NSApplication.didChangeScreenParametersNotification, UserDefaults.didChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -143,6 +152,9 @@ final class TrayPanelController {
             row.bar.render(SlotPreferences.visible(store.slots))
             let frame = Self.shownFrame(of: row.bar, on: screen)
             row.shownFrame = frame
+            // custom 칸 위치를 재려면 움직여 갈 크기로 미리 배치해 둔다
+            row.bar.setFrameSize(frame.size)
+            row.bar.layoutSubtreeIfNeeded()
             row.isCovered = covered.contains(screen.frame)
             if row.isCovered {
                 row.orderOut()
@@ -157,6 +169,7 @@ final class TrayPanelController {
                 row.panel.alphaValue = 1
             }
         }
+        sendFrames(duration: animated ? Self.animationDuration : 0)
         // 줄 크기와 자리가 다 잡힌 뒤에 붙여야 말풍선이 제자리에 나온다
         DispatchQueue.main.async { [weak self] in self?.updateAllowPopover() }
     }
@@ -223,6 +236,7 @@ final class TrayPanelController {
     private func hide() {
         hiddenUntil = Date().addingTimeInterval(TraySettings.returnDelay)
         allowPopover.close()
+        sendFrames(duration: TraySettings.hideStyle == .fadeUp ? Self.animationDuration : 0)
         for row in rows {
             switch TraySettings.hideStyle {
             case .instant:
@@ -252,12 +266,32 @@ final class TrayPanelController {
         layout(animated: TraySettings.hideStyle == .fadeUp)
     }
 
+    /// custom 아이템 앱에 보낸 frame과 같은 때, 같은 곡선으로 움직인다 (CustomFrames.lead 뒤에 출발).
     private func animate(_ panel: NSPanel, to frame: NSRect, alpha: CGFloat, completion: (() -> Void)? = nil) {
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.25
-            panel.animator().setFrame(frame, display: true)
-            panel.animator().alphaValue = alpha
-        }, completionHandler: completion)
+        DispatchQueue.main.asyncAfter(deadline: .now() + CustomFrames.lead) {
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = Self.animationDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(frame, display: true)
+                panel.animator().alphaValue = alpha
+            }, completionHandler: completion)
+        }
+    }
+
+    /// custom 아이템을 가진 앱들에 칸 위치를 알린다. 숨어 있으면 alpha 0이고,
+    /// 위로 사라지는 방식이면 올라간 자리로 보낸다. 전체화면 앱이 덮은 줄은 뺀다.
+    private func sendFrames(duration: TimeInterval) {
+        let hidden = hiddenUntil != nil
+        let rise = hidden && TraySettings.hideStyle == .fadeUp
+        let states = rows.filter { !$0.isCovered }.map { row in
+            CustomFrames.Row(
+                bar: row.bar,
+                frame: row.shownFrame.offsetBy(dx: 0, dy: rise ? row.shownFrame.height + TraySettings.barStyle.gap : 0),
+                alpha: hidden ? 0 : 1,
+                level: row.panel.level.rawValue
+            )
+        }
+        customFrames.update(rows: states, slots: store.slots, duration: duration)
     }
 
     /// 남은 시간 선: 줄이 있던 자리 바로 위(메뉴바 바로 아래)에서, 줄의 붙은 쪽을 기준으로 줄어든다.

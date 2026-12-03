@@ -19,7 +19,7 @@ enum HostProtocol {
     }
 
     /// welcome에 알리는 아이템 기능 (PROTOCOL.md 6.3, ITEMS.md 1). 구현한 것만 넣는다.
-    static let features = ["color-icon", "mono-digits", "menu-icon"]
+    static let features = ["color-icon", "mono-digits", "menu-icon", "custom"]
 
     /// welcome에 넣는 호스트 정보
     static var info: [String: Any] {

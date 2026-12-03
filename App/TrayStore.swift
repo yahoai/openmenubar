@@ -18,6 +18,8 @@ final class TrayStore {
         (_ slotID: UUID, _ itemID: String, _ anchor: NSRect, _ button: String, _ modifiers: [String]) -> Void
     )?
     var onDrop: ((_ slotID: UUID, _ itemID: String, _ paths: [String]) -> Void)?
+    /// custom 아이템의 칸이 바뀌었을 때 그 앱에 보낼 frame 메시지 (ITEMS.md 6.2)
+    var onFrame: ((_ slotID: UUID, _ message: [String: Any]) -> Void)?
 
     /// 같은 id가 있으면 바꿔 넣는다 (허용 대기 자리가 진짜 자리로 바뀔 때)
     func addSlot(_ slot: AppSlot) {

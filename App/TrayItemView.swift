@@ -4,6 +4,8 @@ import AppKit
 /// 색이 라이트/다크를 따라가도록 그릴 때마다 직접 그린다. 작업 중 표시만 시스템 스피너를 쓴다.
 /// 너비가 모자라면(앱별 180pt) 글자만 줄어들고 말줄임이 붙는다.
 /// 클릭은 손을 뗄 때 보낸다. 누른 채 끌면 앱 순서 바꾸기가 시작된다.
+/// custom 아이템은 아무것도 그리지 않고 클릭도 받지 않는 빈칸이다. 앱 창이 그 위에 그리고,
+/// ⌘를 누르는 동안만 앱 창이 마우스를 통과시켜 여기서 끌기(순서 바꾸기)가 시작된다 (ITEMS.md 6.3).
 final class TrayItemView: NSView {
     static let padding: CGFloat = 7
     static let gap: CGFloat = 5
@@ -58,6 +60,7 @@ final class TrayItemView: NSView {
 
     private static func parts(of item: TrayItem) -> [Part] {
         var parts: [Part] = []
+        guard item.customWidth == nil else { return parts }
         if let image = item.image { parts.append(.icon(image)) }
         if let title = item.shownTitle, !title.isEmpty { parts.append(.title(title)) }
         if let progress = item.progress { parts.append(.progress(progress)) }
@@ -98,11 +101,13 @@ final class TrayItemView: NSView {
 
     /// 글자를 뺀 너비. 자리가 모자라면 TraySlotView가 이 위로 글자만 줄인다.
     var fixedWidth: CGFloat {
+        if let width = item.customWidth { return width }
         let others = parts.filter { if case .title = $0 { false } else { true } }
         return Self.padding * 2 + others.map(naturalWidth).reduce(0, +) + Self.gap * CGFloat(max(parts.count - 1, 0))
     }
 
     override var intrinsicContentSize: NSSize {
+        if let width = item.customWidth { return NSSize(width: width, height: height) }
         var title: CGFloat = 0
         for part in parts {
             if case .title = part { title = naturalWidth(of: part) }
@@ -141,6 +146,7 @@ final class TrayItemView: NSView {
     // MARK: 그리기
 
     override func draw(_ dirtyRect: NSRect) {
+        guard item.customWidth == nil else { return }
         let blinkOn = item.isBlinking && Int(Date().timeIntervalSinceReferenceDate / Self.blinkInterval) % 2 == 0
         // 메뉴바처럼 hover엔 그대로, 누르는 동안과 메뉴가 열려 있는 동안만 강조
         if isPressed || mouseDown != nil {
@@ -239,11 +245,12 @@ final class TrayItemView: NSView {
     override func mouseUp(with event: NSEvent) {
         guard mouseDown != nil else { return }
         mouseDown = nil
-        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        guard item.customWidth == nil, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
         onClick?(self, event, "left")
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        guard item.customWidth == nil else { return }
         onClick?(self, event, "right")
     }
 }

@@ -32,6 +32,7 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Color icons: a PNG icon with `"template": false` is drawn in its own colors.
 - `monoDigits` gives every digit in the title the same width, so a changing number doesn't make the item shift.
 - Menu entries can have an icon, in the same shape as the item's.
+- Custom items (ITEMS.md 6): an item with `custom.width` gets an empty spot in the row, up to 400 pt, and its app gets `frame` messages with the spot's screen position, the row's light or dark look, and the row's moves, hides and returns, so the app can draw there with its own window. The row's own animations start 50 ms after the message, with the same duration and curve.
 - Settings window from ⋯ > Settings… (⌘,): language (English by default, Korean, Japanese, Simplified Chinese or the system language, applied after a restart), appearance (system, light, dark), position under the menu bar (left, center, right), return delay, hover return and launch at login. The last three moved here from the ⋯ menu.
 - Bar style (menu bar, solid, notch, capsule, glass; glass uses Liquid Glass on macOS 26 and later), background opacity from 30% to 100%, and how the bar hides (fade out upward or hide instantly).
 - Multiple displays: the bar follows the display with the pointer, or shows on every display (Settings > Displays).

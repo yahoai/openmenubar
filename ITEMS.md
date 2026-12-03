@@ -128,7 +128,7 @@ The host tells the client where its spot is, how the row looks, and when and how
 
 `appearance` is there because the row doesn't always follow the system. Its user can pick light or dark for it, and some styles, such as one that blends into the notch, are always dark. In the menu bar, the system gives a status item's view the menu bar's appearance. A custom item's window belongs to the client, so the host has to say it.
 
-`CACurrentMediaTime()` comes from `mach_absolute_time`, which every process on the Mac shares, so both sides can start the same animation at the same moment. A host SHOULD set `at` about 50 ms ahead of the time it sends the message, so the client gets the message before the move starts. A client that gets a `frame` after `at` has passed jumps to where the animation would be by then and finishes it from there.
+`CACurrentMediaTime()` comes from `mach_absolute_time`, which every process on the Mac shares, so both sides can start the same animation at the same moment. When the spot animates, a host SHOULD set `at` about 50 ms ahead of the time it sends the message, so the client gets the message before the move starts. For a jump (`duration` 0) the host MAY set `at` to the current time rather than hold the row back. A client that gets a `frame` after `at` has passed jumps to where the animation would be by then and finishes it from there.
 
 A host MUST send `frame`:
 

@@ -6,6 +6,7 @@ struct TrayItem {
     static let maxIconBytes = 8 * 1024
     static let iconHeight: CGFloat = 16
     static let maxBadgeLength = 3
+    static let maxCustomWidth: CGFloat = 400
 
     let id: String
     var symbol: String?
@@ -27,6 +28,8 @@ struct TrayItem {
     /// 오른쪽 클릭 메뉴. 비어 있으면 오른쪽 클릭도 click 이벤트(button "right")로 보낸다.
     var altMenu: [MenuEntry] = []
     var acceptsDrop = false
+    /// custom 아이템이면 앱이 직접 그릴 칸의 너비 (ITEMS.md 6). 호스트는 칸만 비워 둔다.
+    var customWidth: CGFloat?
     /// "menu": 호스트가 menu를 그린다. "event": click 이벤트만 보내고 앱이 자기 창을 띄운다.
     var sendsClick = false
     /// flash로 잠깐 보이는 글자. 보이는 동안만 값이 있다.
@@ -55,6 +58,10 @@ struct TrayItem {
         }
         if json.keys.contains("menu") {
             menu = Self.entries(json["menu"])
+        }
+        if json.keys.contains("custom") {
+            customWidth = ((json["custom"] as? [String: Any])?["width"] as? Double)
+                .map { min(max(CGFloat($0), 1), Self.maxCustomWidth).rounded() }
         }
         applyState(json)
     }

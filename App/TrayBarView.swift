@@ -65,6 +65,15 @@ final class TrayBarView: NSView {
         stack.addArrangedSubview(moreButton())
     }
 
+    /// custom 아이템 칸의 자리 (이 뷰 좌표). 그 아이템이 줄에 그려져 있지 않으면 nil.
+    func customSpot(slotID: UUID, itemID: String) -> NSRect? {
+        guard let slotView = slotViews.first(where: { $0.slot.id == slotID }) else { return nil }
+        let view = slotView.arrangedSubviews
+            .compactMap { $0 as? TrayItemView }
+            .first { $0.item.id == itemID && $0.item.customWidth != nil }
+        return view.map { $0.convert($0.bounds, to: self) }
+    }
+
     /// 허용 말풍선을 붙일 앱 자리
     func slotView(for slotID: UUID) -> NSView? {
         slotViews.first { $0.slot.id == slotID }

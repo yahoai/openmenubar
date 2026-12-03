@@ -175,6 +175,21 @@ def main():
                                           {"id": "big", "title": "Big", "icon": {"png": png(100, 100)}}])
     check(codes(a.recv()) == [], "메뉴 아이콘은 error 없음 (한도를 넘는 것은 조용히 빠짐)")
 
+    check("custom" in features, "welcome features에 custom")
+    a.send(type="set", item="clock", custom={"width": 72}, icon={"symbol": "clock"}, title="10:42")
+    frames = [m for m in a.recv(0.6) if m.get("type") == "frame"]
+    rects = frames[-1]["rects"] if frames else []
+    check(bool(rects) and rects[0]["w"] == 72 and rects[0]["appearance"] in ("light", "dark"),
+          "custom 아이템은 frame을 받음 (너비 72)")
+    a.send(type="set", item="clock", custom={"width": 1000})
+    frames = [m for m in a.recv(0.6) if m.get("type") == "frame"]
+    check(bool(frames) and frames[-1]["rects"] and frames[-1]["rects"][0]["w"] == 400, "custom 너비는 400까지")
+    a.send(type="set", item="clock", title="10:43")
+    check([m for m in a.recv(0.6) if m.get("type") == "frame"] == [], "칸이 그대로면 frame을 다시 보내지 않음")
+    check([m for m in b.recv(0.3) if m.get("type") == "frame"] == [], "custom이 없는 B는 frame을 받지 않음")
+    a.send(type="remove", item="clock")
+    a.recv(0.3)
+
     for n in range(30):
         a.send(type="set", item="main", title=f"burst {n}")
     check(codes(a.recv(0.6)) == [], "set 몰아치기는 error 없이 합쳐짐")
