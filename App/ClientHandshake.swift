@@ -112,7 +112,9 @@ final class ClientHandshake {
     }
 
     private func welcome(status: String, extra: [String: Any] = [:], then: (() -> Void)? = nil) {
-        var message: [String: Any] = ["type": "welcome", "status": status, "host": HostProtocol.info]
+        var message: [String: Any] = [
+            "type": "welcome", "status": status, "host": HostProtocol.info, "features": HostProtocol.features,
+        ]
         if let peer {
             message["app"] = ["bundleId": peer.bundleID, "teamId": peer.teamID ?? "", "name": peer.name]
         }

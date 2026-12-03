@@ -29,6 +29,7 @@ final class MenuBuilder: NSObject {
         item.representedObject = entry.id
         item.isEnabled = entry.enabled
         item.state = entry.checked ? .on : .off
+        item.image = entry.image
         if let key = entry.key {
             applyKey(key, to: item)
         }

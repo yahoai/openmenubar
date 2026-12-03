@@ -131,13 +131,16 @@ def handshake(client):
     else:
         check(False, f"{client.name} 연결 (status {status}, 토큰 파일 {'있음' if os.path.exists(path) else '없음'})")
         sys.exit(1)
+    return welcome
 
 
 def main():
     a, _sock = connect_a()
     b, proc = connect_b()
-    handshake(a)
+    welcome = handshake(a)
     handshake(b)
+    features = welcome.get("features", [])
+    check({"color-icon", "mono-digits", "menu-icon"} <= set(features), f"welcome features {features}")
 
     a.send(type="set", item="main", icon={"symbol": "bubble.left"}, title="A")
     b.send(type="set", item="main", icon={"symbol": "star"}, title="B")
@@ -165,6 +168,12 @@ def main():
     check(codes(a.recv()) == ["icon"], "64 px 넘는 PNG는 icon error")
     a.send(type="set", item="main", icon={"png": base64.b64encode(b"not a png").decode()})
     check(codes(a.recv()) == ["icon"], "PNG가 아니면 icon error")
+
+    a.send(type="set", item="main", icon={"png": png(16, 16), "template": False}, title="12:05", monoDigits=True)
+    check(codes(a.recv()) == [], "색 아이콘과 monoDigits는 error 없음")
+    a.send(type="set", item="main", menu=[{"id": "new", "title": "New", "icon": {"symbol": "plus"}},
+                                          {"id": "big", "title": "Big", "icon": {"png": png(100, 100)}}])
+    check(codes(a.recv()) == [], "메뉴 아이콘은 error 없음 (한도를 넘는 것은 조용히 빠짐)")
 
     for n in range(30):
         a.send(type="set", item="main", title=f"burst {n}")

@@ -10,7 +10,11 @@ struct TrayItem {
     let id: String
     var symbol: String?
     var png: Data?
+    /// false면 PNG를 제 색으로 그린다 (ITEMS.md 3). SF Symbol은 늘 template.
+    var iconTemplate = true
     var title: String?
+    /// 숫자 폭을 같게 해서 숫자가 바뀌어도 아이템이 흔들리지 않게 한다 (ITEMS.md 4)
+    var monoDigits = false
     var tooltip: String?
     /// 3글자까지. 넘으면 자른다.
     var badge: String?
@@ -41,6 +45,7 @@ struct TrayItem {
             png = (icon?["png"] as? String)
                 .flatMap { Data(base64Encoded: $0) }
                 .flatMap { $0.count <= Self.maxIconBytes ? $0 : nil }
+            iconTemplate = icon?["template"] as? Bool ?? true
         }
         if json.keys.contains("title") {
             title = (json["title"] as? String).map { String($0.prefix(Self.maxTitleLength)) }
@@ -70,6 +75,9 @@ struct TrayItem {
         if json.keys.contains("dot") {
             dot = (json["dot"] as? String).flatMap { ["on": true, "off": false][$0] }
         }
+        if json.keys.contains("monoDigits") {
+            monoDigits = json["monoDigits"] as? Bool ?? false
+        }
         if json.keys.contains("busy") {
             busy = json["busy"] as? Bool ?? false
         }
@@ -94,15 +102,20 @@ struct TrayItem {
         attentionUntil.map { Date() < $0 } ?? false
     }
 
-    /// 메뉴바처럼 template(단색)으로 그린다. 비율은 유지하고 높이만 16pt로 맞춘다.
     var image: NSImage? {
+        Self.image(symbol: symbol, png: png, template: iconTemplate)
+    }
+
+    /// 아이템과 메뉴 항목의 아이콘. PNG는 template이면 메뉴바처럼 단색으로 그린다.
+    /// 비율은 유지하고 높이만 16pt로 맞춘다.
+    static func image(symbol: String?, png: Data?, template: Bool) -> NSImage? {
         if let symbol {
             return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         }
         guard let png, let image = NSImage(data: png), image.size.height > 0 else { return nil }
-        image.isTemplate = true
+        image.isTemplate = template
         let ratio = image.size.width / image.size.height
-        image.size = NSSize(width: Self.iconHeight * ratio, height: Self.iconHeight)
+        image.size = NSSize(width: iconHeight * ratio, height: iconHeight)
         return image
     }
 }

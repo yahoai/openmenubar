@@ -70,10 +70,14 @@ final class TrayItemView: NSView {
 
     // MARK: 크기
 
-    private static var titleAttributes: [NSAttributedString.Key: Any] {
+    private var titleAttributes: [NSAttributedString.Key: Any] {
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
-        return [.font: NSFont.menuBarFont(ofSize: 0), .foregroundColor: NSColor.labelColor, .paragraphStyle: style]
+        let menuFont = NSFont.menuBarFont(ofSize: 0)
+        let font = item.monoDigits
+            ? NSFont.monospacedDigitSystemFont(ofSize: menuFont.pointSize, weight: .regular)
+            : menuFont
+        return [.font: font, .foregroundColor: NSColor.labelColor, .paragraphStyle: style]
     }
 
     private static var badgeAttributes: [NSAttributedString.Key: Any] {
@@ -84,7 +88,7 @@ final class TrayItemView: NSView {
     private func naturalWidth(of part: Part) -> CGFloat {
         switch part {
         case .icon(let image): image.size.width
-        case .title(let text): ceil((text as NSString).size(withAttributes: Self.titleAttributes).width)
+        case .title(let text): ceil((text as NSString).size(withAttributes: titleAttributes).width)
         case .progress: Self.progressSize.width
         case .badge(let text):
             max(Self.badgeHeight, ceil((text as NSString).size(withAttributes: Self.badgeAttributes).width) + 8)
@@ -156,7 +160,7 @@ final class TrayItemView: NSView {
         case .title(let text):
             // 말줄임표도 못 그릴 만큼 좁으면 글자를 빼서 반쪽 글자가 보이지 않게
             guard rect.width >= 12 else { return }
-            NSAttributedString(string: text, attributes: Self.titleAttributes).draw(in: rect)
+            NSAttributedString(string: text, attributes: titleAttributes).draw(in: rect)
         case .progress(let value):
             let radius = rect.height / 2
             NSColor.labelColor.withAlphaComponent(0.25).setFill()
@@ -179,13 +183,14 @@ final class TrayItemView: NSView {
         }
     }
 
-    /// template 이미지를 지금 모양(라이트/다크)의 글자색으로 칠한다.
+    /// template 이미지를 지금 모양(라이트/다크)의 글자색으로 칠한다. 알파만 쓴다.
+    /// 글자색을 먼저 채우고 이미지 알파로 잘라 낸다 (위에 덮어 칠하면 글자색이 반투명이라 원래 색이 비친다).
     private static func tinted(_ image: NSImage) -> NSImage {
         guard image.isTemplate else { return image }
         return NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
             NSColor.labelColor.set()
-            rect.fill(using: .sourceAtop)
+            rect.fill()
+            image.draw(in: rect, from: .zero, operation: .destinationIn, fraction: 1)
             return true
         }
     }
