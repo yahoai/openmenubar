@@ -92,7 +92,3 @@ Users install with:
 ```bash
 brew install --cask yahoai/tap/openmenubar
 ```
-
-## Before the repository is public
-
-GitHub release downloads and SwiftPM checkouts of a private repository need GitHub credentials, so only people with access can install the app or use the SDK until the repository is public.
