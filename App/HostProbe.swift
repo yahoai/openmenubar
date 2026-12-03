@@ -56,7 +56,8 @@ final class HostProbe {
     }
 
     private func ask(_ conn: NWConnection) {
-        var line = (try? JSONSerialization.data(withJSONObject: ["type": "probe", "v": 0])) ?? Data()
+        let probe: [String: Any] = ["type": "probe", "v": HostProtocol.versions.max() ?? 1]
+        var line = (try? JSONSerialization.data(withJSONObject: probe)) ?? Data()
         line.append(0x0A)
         conn.send(content: line, completion: .contentProcessed { _ in })
         let work = DispatchWorkItem { [weak self] in self?.endAttempt() }

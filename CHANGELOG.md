@@ -8,6 +8,7 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 - Registration and tokens (PROTOCOL.md section 6): `hello` carries a nonce, the token the host gives on first registration is kept in the app's keychain, and later connections check the host's `proof` and answer with `auth`. Needed by the next app release.
 - `OpenMenuBar.isHostUntrusted` and `registerAgain()`: when a host can't prove it has the token, the SDK stops connecting until the user asks to register again.
+- Speaks protocol version 1, so the next release is 1.0.0. When a host answers `unsupported`, the SDK falls back to its own status item and tries again only when a host starts.
 
 ### 0.1.0
 
@@ -31,7 +32,7 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Update check: looks for a newer `app-X.Y.Z` release on GitHub at launch and once a day (can be turned off), or right away from ⋯ > Check for Updates…. Download opens the release page.
 - App icon.
 - Asks before a new app shows items: the app gets a waiting spot in the row, and a popover below it shows its name, icon, bundle ID and Team ID, or a note that it's unsigned. Answers are kept; Settings > Apps can turn an app off or remove it.
-- Tokens and the HMAC check from PROTOCOL.md section 6. Apps built with OpenMenuBarKit 0.1.0 can't connect anymore and need the next SDK release.
+- Tokens and the HMAC check from PROTOCOL.md section 6.
 - Signatures are checked on the running code as the kernel validated it, so an app updated or rebuilt on disk while it runs is no longer rejected until it restarts.
 - Items draw `tooltip`, `badge`, `progress`, `dot` and `busy`, show flash text in place of the title and blink for attention.
 - Right click shows `altMenu` followed by "Hide <App>". Items without `altMenu` send `click` with `button: "right"`. Clicks carry modifier keys.
@@ -42,6 +43,7 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Fixed: after hiding with the fade, the invisible bar kept catching clicks where it had been.
 - Fixed: the bar stayed visible over full-screen apps. It now hides on any display a full-screen app covers, including Macs with a notch.
 - Settings are split into General, Bar and Apps tabs.
+- Speaks protocol version 1 only. Apps built with OpenMenuBarKit 0.x (protocol 0) get `unsupported` and keep their own status item until they update to OpenMenuBarKit 1.0.0.
 
 ### 0.1.0
 

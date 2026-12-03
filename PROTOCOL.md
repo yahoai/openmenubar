@@ -60,11 +60,11 @@ The notification carries no port because sandboxed receivers would lose the payl
 Two hosts would draw two rows and split the clients between them. Before it binds, a starting host MUST probe every candidate port:
 
 1. Connect. If the connection is refused, the port is free.
-2. Otherwise send `{"type":"probe","v":0}` and wait up to 500 ms for one line.
-3. A host that receives `probe` MUST answer with a `host` message and close the connection. It MUST NOT treat the prober as a client.
+2. Otherwise send `{"type":"probe","v":1}` and wait up to 500 ms for one line.
+3. A host that receives `probe` MUST answer with a `host` message and close the connection, whatever the probe's `v`. It MUST NOT treat the prober as a client.
 
 ```json
-{"type":"host","name":"OpenMenuBar","version":"0.1.0","versions":[0]}
+{"type":"host","name":"OpenMenuBar","version":"0.1.0","versions":[1]}
 ```
 
 If any port answers with `host`, the starting host MUST NOT bind. It SHOULD tell the user which host is already running, then exit. Otherwise it binds the first free candidate. A port that accepts the connection but doesn't answer belongs to some other program and is skipped. If no candidate is free, the host MUST tell the user and exit.
@@ -95,7 +95,7 @@ Names and icons the host shows for a client (in the row, in tooltips, in permiss
 A client opens every connection with `hello`:
 
 ```json
-{"type":"hello","v":0,"sdk":"swift/0.1.0","nonce":"<16 random bytes, base64>"}
+{"type":"hello","v":1,"sdk":"swift/1.0.0","nonce":"<16 random bytes, base64>"}
 ```
 
 `welcome` carries `nonce` and `proof` only when `status` is `known`.
@@ -269,7 +269,14 @@ Out of scope: malicious code that already runs as the same user. No macOS IPC ca
 
 ## 12. Versioning and changes
 
-- `v` is an integer. Additive changes, such as new optional fields or new message types that can be ignored, keep the version. Anything else needs a new version.
+- `v` is an integer. Additive changes, such as new optional fields or new message types that can be ignored, keep the version. Anything else needs a new version, including any change to the handshake.
+- A host SHOULD keep accepting the previous version for at least one release after it adds a new one, so clients have time to update. When it drops a version, it MUST answer that version's `hello` with `unsupported` and the versions it speaks, never by closing silently.
+- A client that gets `unsupported` SHOULD fall back to its own status item and stop retrying until the host changes, for example on the next ready signal (4.2).
+
+| `v` | Changes | First SDK |
+|---|---|---|
+| 0 | First version. No tokens, `hello` has no `nonce`. No longer accepted: hosts answer `unsupported`. | 0.1.0 |
+| 1 | Registration, tokens and the HMAC check (section 6). | 1.0.0 |
 - To change the protocol, open a pull request that adds a proposal under `docs/rfcs/`. The version only changes through a merged proposal.
 
 ## 13. Open questions

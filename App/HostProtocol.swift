@@ -5,7 +5,8 @@ enum HostProtocol {
     static let candidatePorts: [UInt16] = [47621, 47622, 47623, 47624, 47625]
     static let readyNotification = Notification.Name("openmenubar.host.ready")
     static let urlScheme = "openmenubar-host"
-    static let versions = [0]
+    /// 지원하는 규약 버전. 0(인증 없음)은 받지 않고 unsupported로 답한다 (PROTOCOL.md 12).
+    static let versions = [1]
     /// probe에 이 시간 안에 답이 없으면 규약을 모르는 프로그램으로 본다.
     static let probeTimeout: TimeInterval = 0.5
 

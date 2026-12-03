@@ -32,7 +32,7 @@ final class ClientHandshake {
 
     private func hello(_ json: [String: Any]) {
         guard let owner else { return }
-        guard json["v"] as? Int == 0 else {
+        guard let version = json["v"] as? Int, HostProtocol.versions.contains(version) else {
             owner.send(["type": "welcome", "status": "unsupported", "versions": HostProtocol.versions,
                         "host": HostProtocol.info]) { owner.close() }
             return

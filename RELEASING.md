@@ -16,9 +16,18 @@ SwiftPM only treats plain `X.Y.Z` tags as versions, so it never sees the `app-` 
 
 Both follow [Semantic Versioning](https://semver.org).
 
-- While the protocol is version 0, the SDK stays at `0.x.y`. A breaking API change bumps the minor version.
-- When the protocol version changes (PROTOCOL.md section 12), the SDK's major version follows it.
+- The SDK's major version follows the protocol version (PROTOCOL.md section 12): protocol 1 is SDK `1.x.y`. The `0.x.y` releases spoke protocol 0.
+- A breaking change to the SDK's public API, without a protocol change, also bumps the major version.
 - The app's version is independent of the SDK. Its release notes say which protocol versions it speaks.
+
+## Compatibility
+
+Apps built with an older SDK keep running on users' Macs long after a new host ships. Before changing the protocol or the host:
+
+- Can the change be additive (an optional field, a message type others can ignore)? Then keep `v`.
+- If not, bump `v` in PROTOCOL.md section 12 and add a row to its version table. Release the SDK for the new version before the app.
+- Keep the previous version working in the host for at least one release. When a version is dropped, the host answers `unsupported` with the versions it speaks, so old apps fall back to their own status item instead of failing silently.
+- Say in the app's release notes which versions it accepts and which SDK apps need.
 
 ## Releasing the SDK
 

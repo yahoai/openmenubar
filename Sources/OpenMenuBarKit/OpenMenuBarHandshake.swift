@@ -12,7 +12,12 @@ struct OpenMenuBarHandshake {
         case retry
         /// 호스트가 토큰을 증명하지 못했다. 사용자가 원할 때까지 다시 등록하지 않는다.
         case untrusted
+        /// 호스트가 이 규약 버전을 받지 않는다. 호스트가 바뀔 때(시작 신호)까지 다시 시도하지 않는다.
+        case unsupported
     }
+
+    /// 이 SDK가 쓰는 규약 버전 (PROTOCOL.md 12)
+    static let protocolVersion = 1
 
     private enum Stage {
         case welcome, registered, ready, done
@@ -27,7 +32,10 @@ struct OpenMenuBarHandshake {
     }
 
     var hello: [String: Any] {
-        ["type": "hello", "v": 0, "sdk": "swift/\(OpenMenuBarKitVersion.current)", "nonce": nonce.base64EncodedString()]
+        [
+            "type": "hello", "v": Self.protocolVersion, "sdk": "swift/\(OpenMenuBarKitVersion.current)",
+            "nonce": nonce.base64EncodedString(),
+        ]
     }
 
     mutating func receive(_ type: String, _ json: [String: Any]) -> Step {
@@ -65,8 +73,10 @@ struct OpenMenuBarHandshake {
             guard OpenMenuBarToken.load() == nil else { return .untrusted }
             stage = .registered
             return .wait
+        case "unsupported":
+            return .unsupported
         default:
-            // denied, unsupported: 호스트가 끊는다
+            // denied: 호스트가 끊는다
             return .retry
         }
     }

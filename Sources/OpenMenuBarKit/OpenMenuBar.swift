@@ -238,6 +238,9 @@ public final class OpenMenuBar {
         case .untrusted:
             isHostUntrusted = true
             disconnect()
+        case .unsupported:
+            // 메뉴바 아이콘으로 돌아가 있다가 호스트 시작 신호가 오면 다시 붙어 본다
+            disconnect()
         }
     }
 

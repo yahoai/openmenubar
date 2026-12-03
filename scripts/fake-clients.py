@@ -107,7 +107,7 @@ def proof(token, label, first, second):
 
 def handshake(client):
     nonce = os.urandom(16)
-    client.send(type="hello", v=0, sdk="fake/0", nonce=base64.b64encode(nonce).decode())
+    client.send(type="hello", v=1, sdk="fake/0", nonce=base64.b64encode(nonce).decode())
     welcome = next((m for m in wait_for(client, "welcome", 2) if m.get("type") == "welcome"), {})
     status = welcome.get("status")
     path = os.path.join(TOKENS, (welcome.get("app") or {}).get("bundleId", client.name) + ".token")
