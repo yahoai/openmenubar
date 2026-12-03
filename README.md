@@ -1,0 +1,108 @@
+# OpenMenuBar
+
+A second row under the macOS menu bar. Apps put their status items there through a small local protocol, so a full menu bar or the notch no longer hides them.
+
+This repository has three parts:
+
+- [PROTOCOL.md](PROTOCOL.md): the protocol. Anyone can write a host or a client.
+- `Sources/OpenMenuBarKit`: OpenMenuBarKit, the Swift client SDK.
+- `App`: OpenMenuBar, the host app that draws the row.
+
+## Status
+
+- OpenMenuBarKit 0.1.0 is released.
+- The OpenMenuBar app is not released yet. Releases will show up on the [Releases](https://github.com/yahoai/openmenubar/releases) page as `app-X.Y.Z`.
+- Protocol version 0 is a draft. Registration and tokens (PROTOCOL.md section 6) are not implemented yet.
+
+## Using the SDK
+
+Requires macOS 14 and Swift 5.9.
+
+Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`, then depend on the `OpenMenuBarKit` product:
+
+```swift
+.package(url: "https://github.com/yahoai/openmenubar", from: "0.1.0")
+```
+
+### Replace MenuBarExtra
+
+Change `MenuBarExtra(` to `OpenMenuBarExtra(`:
+
+```swift
+import OpenMenuBarKit
+import SwiftUI
+
+@main
+struct MyApp: App {
+    @AppStorage("menuBarLocation") private var location = OpenMenuBarMode.automatic
+
+    var body: some Scene {
+        OpenMenuBarExtra("My App", systemImage: "bolt", mode: location) {
+            ContentView()
+        }
+    }
+}
+```
+
+With the OpenMenuBar app running, the icon goes to its row and clicking it opens your content in a popover. Without it, you get a normal window-style `MenuBarExtra`. When the host quits, the icon moves back to the menu bar 2 seconds later.
+
+`image:` takes an asset catalog image name (a template image works best). `isInserted:` works the same as in `MenuBarExtra`.
+
+### Let users choose
+
+Put the picker in your settings:
+
+```swift
+struct SettingsView: View {
+    @AppStorage("menuBarLocation") private var location = OpenMenuBarMode.automatic
+    // Same title as the OpenMenuBarExtra
+    @ObservedObject private var bar = OpenMenuBarExtraModel.shared(id: "My App")
+
+    var body: some View {
+        Form {
+            OpenMenuBarModePicker(selection: $location)
+            if location == .openMenuBar && !bar.isConnected {
+                Text("OpenMenuBar isn't running, so the icon is hidden.")
+            }
+        }
+    }
+}
+```
+
+| Mode | Where the icon goes |
+|---|---|
+| `automatic` (default) | The OpenMenuBar row while the app is running, the menu bar otherwise |
+| `menuBar` | Always the menu bar |
+| `openMenuBar` | Only the OpenMenuBar row. Hidden when the app isn't running |
+
+The picker is localized in English, Korean, Japanese and Simplified Chinese.
+
+### Without SwiftUI
+
+`OpenMenuBar` is the client underneath. Use it on the main thread:
+
+```swift
+let bar = OpenMenuBar()
+bar.set(OpenMenuBarItem(id: "status", symbol: "bolt", title: "On", menu: [
+    .item(id: "toggle", title: "Turn Off"),
+    .separator,
+    .item(id: "quit", title: "Quit", key: "⌘Q"),
+]))
+bar.onMenu = { itemID, menuID in /* handle the menu choice */ }
+bar.onShowsMenuBarIconChange = { shows in statusItem.isVisible = shows }
+bar.start()
+```
+
+The host draws the menu. To show your own window instead, use `action: .event` and handle `onClick`, which gives you the item's frame on screen.
+
+## Other languages
+
+Clients talk to the host over TCP on `127.0.0.1`, ports 47621 to 47625, one JSON object per line. [PROTOCOL.md](PROTOCOL.md) has the details.
+
+## Changes and releases
+
+See [CHANGELOG.md](CHANGELOG.md) and [RELEASING.md](RELEASING.md).
+
+## License
+
+The code is licensed under [Apache-2.0](LICENSE). [PROTOCOL.md](PROTOCOL.md) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
