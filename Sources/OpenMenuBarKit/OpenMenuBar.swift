@@ -1,0 +1,216 @@
+import Foundation
+import Network
+
+/// OpenMenuBar 호스트에 붙는 클라이언트. 메인 스레드에서 쓴다.
+/// showsMenuBarIcon이 true인 동안 앱은 원래 메뉴바 아이콘을 보여 주면 된다 (폴백).
+/// 호스트가 없으면 1초부터 30초까지 간격을 늘리며 다시 시도하고, 호스트가 켜지며 보내는 신호를 받으면 바로 붙는다.
+public final class OpenMenuBar {
+    public static let port: NWEndpoint.Port = 47621
+    /// 호스트가 켜질 때 보내는 신호. userInfo가 없어서 sandbox 앱도 받을 수 있다.
+    public static let hostReadyNotification = Notification.Name("com.kolee.openmenubar.ready")
+    static let maxRetryDelay: TimeInterval = 30
+    /// 끊긴 뒤 이 시간 안에 다시 붙으면 메뉴바 아이콘을 띄우지 않는다 (깜박임 방지).
+    static let fallbackGrace: TimeInterval = 2
+
+    public var mode: OpenMenuBarMode = .automatic {
+        didSet { applyMode() }
+    }
+    public private(set) var isConnected = false
+    public private(set) var showsMenuBarIcon = false
+    public var onShowsMenuBarIconChange: ((Bool) -> Void)?
+    public var onConnectionChange: ((Bool) -> Void)?
+    public var onMenu: ((_ itemID: String, _ menuID: String) -> Void)?
+    /// action이 event인 아이템을 눌렀을 때. anchor는 아이템의 화면 좌표 (AppKit 전역 좌표).
+    public var onClick: ((_ itemID: String, _ anchor: CGRect) -> Void)?
+
+    private var items: [String: OpenMenuBarItem] = [:]
+    private var order: [String] = []
+    private var connection: NWConnection?
+    private var buffer = Data()
+    private var retryDelay: TimeInterval = 1
+    private var retryWork: DispatchWorkItem?
+    private var graceWork: DispatchWorkItem?
+    private var isStarted = false
+    private var readyObserver: NSObjectProtocol?
+
+    public init() {}
+
+    public func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        readyObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.hostReadyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in self?.reconnectNow() }
+        applyMode()
+    }
+
+    public func set(_ item: OpenMenuBarItem) {
+        if items[item.id] == nil {
+            order.append(item.id)
+        }
+        items[item.id] = item
+        if isConnected {
+            send(item.json)
+        }
+    }
+
+    public func remove(_ itemID: String) {
+        items[itemID] = nil
+        order.removeAll { $0 == itemID }
+        if isConnected {
+            send(["type": "remove", "item": itemID])
+        }
+    }
+
+    // MARK: - 연결
+
+    private func applyMode() {
+        guard isStarted else { return }
+        if mode == .menuBar {
+            disconnect()
+        } else if connection == nil && retryWork == nil {
+            connect()
+        }
+        updateMenuBarIcon()
+    }
+
+    private func reconnectNow() {
+        guard isStarted, mode != .menuBar, !isConnected else { return }
+        retryWork?.cancel()
+        retryWork = nil
+        retryDelay = 1
+        let pending = connection
+        connection = nil
+        pending?.cancel()
+        connect()
+    }
+
+    private func disconnect() {
+        retryWork?.cancel()
+        retryWork = nil
+        let current = connection
+        connection = nil
+        current?.cancel()
+        setConnected(false)
+    }
+
+    private func connect() {
+        retryWork = nil
+        let conn = NWConnection(host: "127.0.0.1", port: Self.port, using: .tcp)
+        connection = conn
+        buffer = Data()
+        conn.stateUpdateHandler = { [weak self, weak conn] state in
+            guard let self, let conn, conn === self.connection else { return }
+            switch state {
+            case .ready:
+                self.send(["type": "hello", "v": 0, "sdk": "swift/0.0.2"])
+                self.receive(on: conn)
+            case .failed, .waiting, .cancelled:
+                self.drop(conn)
+            default:
+                break
+            }
+        }
+        conn.start(queue: .main)
+    }
+
+    private func drop(_ conn: NWConnection) {
+        guard conn === connection else { return }
+        connection = nil
+        conn.cancel()
+        setConnected(false)
+        guard mode != .menuBar else { return }
+        let work = DispatchWorkItem { [weak self] in self?.connect() }
+        retryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay, execute: work)
+        retryDelay = min(retryDelay * 2, Self.maxRetryDelay)
+    }
+
+    private func receive(on conn: NWConnection) {
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { [weak self] data, _, done, error in
+            guard let self, conn === self.connection else { return }
+            if let data {
+                self.buffer.append(data)
+                self.drainLines()
+            }
+            if done || error != nil {
+                self.drop(conn)
+            } else {
+                self.receive(on: conn)
+            }
+        }
+    }
+
+    private func drainLines() {
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = buffer.subdata(in: buffer.startIndex..<newline)
+            buffer.removeSubrange(buffer.startIndex...newline)
+            handle(line)
+        }
+    }
+
+    private func handle(_ line: Data) {
+        guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return }
+        let itemID = json["item"] as? String ?? ""
+        switch json["type"] as? String {
+        case "ready":
+            retryDelay = 1
+            order.compactMap { items[$0] }.forEach { send($0.json) }
+            setConnected(true)
+        case "menu":
+            if let menuID = json["id"] as? String {
+                onMenu?(itemID, menuID)
+            }
+        case "click":
+            let anchor = json["anchor"] as? [String: Double] ?? [:]
+            let origin = CGPoint(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0)
+            let size = CGSize(width: anchor["w"] ?? 0, height: anchor["h"] ?? 0)
+            onClick?(itemID, CGRect(origin: origin, size: size))
+        default:
+            break
+        }
+    }
+
+    private func send(_ json: [String: Any]) {
+        guard let connection, var data = try? JSONSerialization.data(withJSONObject: json) else { return }
+        data.append(0x0A)
+        connection.send(content: data, completion: .contentProcessed { _ in })
+    }
+
+    // MARK: - 메뉴바 아이콘 폴백
+
+    private func setConnected(_ value: Bool) {
+        guard isConnected != value else { return }
+        isConnected = value
+        onConnectionChange?(value)
+        updateMenuBarIcon()
+    }
+
+    private func updateMenuBarIcon() {
+        graceWork?.cancel()
+        graceWork = nil
+        switch mode {
+        case .menuBar:
+            setShowsMenuBarIcon(true)
+        case .openMenuBar:
+            setShowsMenuBarIcon(false)
+        case .automatic:
+            guard !isConnected else { return setShowsMenuBarIcon(false) }
+            guard !showsMenuBarIcon else { return }
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.setShowsMenuBarIcon(!self.isConnected)
+            }
+            graceWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.fallbackGrace, execute: work)
+        }
+    }
+
+    private func setShowsMenuBarIcon(_ value: Bool) {
+        guard showsMenuBarIcon != value else { return }
+        showsMenuBarIcon = value
+        onShowsMenuBarIconChange?(value)
+    }
+}

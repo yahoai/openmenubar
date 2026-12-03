@@ -1,0 +1,29 @@
+name: OpenMenuBar
+options:
+  bundleIdPrefix: com.kolee
+  deploymentTarget:
+    macOS: "14.0"
+  developmentLanguage: ko
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+
+targets:
+  OpenMenuBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kolee.openmenubar
+        PRODUCT_NAME: OpenMenuBar
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_NSPrincipalClass: NSApplication
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 64MK4J3E3U
+        ENABLE_HARDENED_RUNTIME: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 1

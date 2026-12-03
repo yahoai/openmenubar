@@ -1,0 +1,29 @@
+# Size, single responsibility and crash safety only. Style is left to the formatter.
+only_rules:
+  - file_length
+  - line_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
+  - one_declaration_per_file
+  - force_unwrapping
+  - force_try
+  - force_cast
+
+file_length:
+  warning: 500
+  ignore_comment_only_lines: true
+line_length:
+  warning: 120
+  ignores_urls: true
+type_body_length:
+  warning: 300
+function_body_length:
+  warning: 60
+
+excluded:
+  - build
+  - DerivedData
+  - Vendor
+  - .build
+  - .claude
