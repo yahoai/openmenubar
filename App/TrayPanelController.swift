@@ -79,10 +79,12 @@ final class TrayPanelController {
         ) { [weak self] _ in
             DispatchQueue.main.async { self?.refresh() }
         }
-        // 화면이 바뀌거나 설정 창에서 값을 바꾸면 다시 붙인다
+        // 화면이 바뀌거나 설정 창에서 값을 바꾸면 다시 붙인다.
+        // 비동기로: UserDefaults 알림은 글자 엔진 초기화(registerDefaults)처럼 SwiftUI 레이아웃 도중에도
+        // 동기로 오는데, 그 자리에서 줄을 다시 배치하면 SwiftUI 갱신에 다시 들어가 죽는다.
         for name in [NSApplication.didChangeScreenParametersNotification, UserDefaults.didChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.refresh()
+                DispatchQueue.main.async { self?.refresh() }
             }
         }
         // 전체화면에 들어가고 나올 때. Space 전환 애니메이션이 끝난 뒤 창 크기가 잡히므로 조금 뒤에 한 번 더 본다.

@@ -5,6 +5,12 @@ import Foundation
 enum SlotPreferences {
     private static let orderKey = "slotOrder"
     private static let hiddenKey = "hiddenApps"
+    private static let limitsKey = "appLimits"
+    /// 앱별 한도의 기본값 (PROTOCOL.md 8). 사용자가 설정에서 앱마다 바꿀 수 있다.
+    static let defaultWidth: CGFloat = 180
+    static let defaultItems = 2
+    /// 앱별 한도 저장값에서 "제한 없음"
+    static let noLimit = 0
 
     /// 사용자가 끌어서 정한 순서. 처음 보는 앱은 연결된 순서대로 뒤에 붙는다.
     static var order: [String] {
@@ -36,6 +42,27 @@ enum SlotPreferences {
         guard let index = list.firstIndex(of: target) else { return }
         list.insert(key, at: after ? index + 1 : index)
         order = list
+    }
+
+    /// 앱별 한도: 등록 키 → ["width": pt, "items": 개수]. 없으면 기본값, noLimit이면 제한 없음.
+    static var appLimits: [String: [String: Int]] {
+        get { UserDefaults.standard.dictionary(forKey: limitsKey) as? [String: [String: Int]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: limitsKey) }
+    }
+
+    /// 사용자가 정한 너비 (pt). nil이면 정하지 않음, noLimit이면 제한 없음.
+    static func width(for key: String) -> Int? {
+        appLimits[key]?["width"]
+    }
+
+    static func items(for key: String) -> Int? {
+        appLimits[key]?["items"]
+    }
+
+    static func setLimit(_ name: String, _ value: Int?, for key: String) {
+        var limits = appLimits[key] ?? [:]
+        limits[name] = value
+        appLimits[key] = limits.isEmpty ? nil : limits
     }
 
     static func hide(_ slot: AppSlot) {

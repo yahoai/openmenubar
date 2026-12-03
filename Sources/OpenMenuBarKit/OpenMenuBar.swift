@@ -66,7 +66,7 @@ public final class OpenMenuBar {
         }
         items[item.id] = item
         if isConnected && canSend(item) {
-            send(item.json)
+            send(item.json(features: hostFeatures))
         }
     }
 
@@ -246,7 +246,7 @@ public final class OpenMenuBar {
             send(message)
         case .ready:
             retryDelay = 1
-            order.compactMap { items[$0] }.filter(canSend).forEach { send($0.json) }
+            order.compactMap { items[$0] }.filter(canSend).forEach { send($0.json(features: hostFeatures)) }
             setConnected(true)
         case .retry:
             if let connection {

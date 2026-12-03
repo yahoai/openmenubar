@@ -2,10 +2,11 @@ import AppKit
 
 /// 앱 하나의 자리: 아이템은 앞의 2개만 그리고 나머지는 "+N"으로 접는다 (PROTOCOL.md 8).
 /// 아이템들은 합쳐서 180pt를 넘지 않고, 넘치면 글자가 말줄임으로 줄어든다.
+/// 두 한도는 설정에서 앱마다 바꾸거나 없앨 수 있다 (SlotPreferences). custom 아이템은 요청한 너비를 쓰되,
+/// 사용자가 너비를 정했으면 그 안으로 줄인다.
 /// 클릭하면 menu(또는 click 이벤트), 오른쪽 클릭하면 altMenu와 호스트 항목(또는 click 이벤트, button "right").
 /// 아이템을 누른 채 끌면 이 자리 전체를 끌어 순서를 바꾼다. 놓는 곳은 TrayBarView가 받는다.
 final class TraySlotView: NSStackView, NSDraggingSource {
-    static let maxWidth: CGFloat = 180
     static let dragType = NSPasteboard.PasteboardType("com.kolee.openmenubar.slot")
 
     let slot: AppSlot
@@ -21,15 +22,23 @@ final class TraySlotView: NSStackView, NSDraggingSource {
             addArrangedSubview(Self.pendingButton(peer, height: height))
             return
         }
-        let views = slot.items.prefix(TrayStore.maxItemsPerApp).map { item in
+        let userWidth = SlotPreferences.width(for: slot.key)
+        let maxWidth: CGFloat? = userWidth == SlotPreferences.noLimit ? nil
+            : userWidth.map(CGFloat.init) ?? SlotPreferences.defaultWidth
+        let views = slot.items.prefix(Self.shownCount(slot)).map { item in
             let view = TrayItemView(item: item, height: height)
             view.toolTip = item.tooltip.map { slot.isUnsigned ? "\($0)\n\(slot.shownName)" : $0 } ?? slot.shownName
             view.onClick = { [weak self] view, event, button in self?.clicked(view, event: event, button: button) }
             view.onDragStart = { [weak self] event in self?.startDrag(event) }
+            if let custom = item.customWidth, let userWidth, userWidth != SlotPreferences.noLimit {
+                view.widthAnchor.constraint(equalToConstant: min(custom, CGFloat(userWidth))).isActive = true
+            }
             addArrangedSubview(view)
             return view
         }
-        Self.fit(views)
+        if let maxWidth {
+            Self.fit(views.filter { $0.item.customWidth == nil }, maxWidth: maxWidth)
+        }
         let rest = slot.items.count - views.count
         if rest > 0 {
             let more = TrayButton(image: nil, title: "+\(rest)", height: height)
@@ -59,7 +68,12 @@ final class TraySlotView: NSStackView, NSDraggingSource {
 
     /// 아이템들이 합쳐 180pt를 넘으면 글자만 줄인다 (아이콘과 표시는 그대로).
     /// 남는 자리를 글자들에 고르게 나누되, 짧은 글자는 자기 길이만 쓰고 남은 몫을 긴 글자에 넘긴다.
-    private static func fit(_ views: [TrayItemView]) {
+    private static func shownCount(_ slot: AppSlot) -> Int {
+        let items = SlotPreferences.items(for: slot.key) ?? SlotPreferences.defaultItems
+        return items == SlotPreferences.noLimit ? slot.items.count : items
+    }
+
+    private static func fit(_ views: [TrayItemView], maxWidth: CGFloat) {
         let natural = views.map(\.intrinsicContentSize.width)
         guard natural.reduce(0, +) > maxWidth else { return }
         let titles = zip(natural, views).map { max($0 - $1.fixedWidth, 0) }
@@ -106,7 +120,7 @@ final class TraySlotView: NSStackView, NSDraggingSource {
         let menu = NSMenu()
         menu.autoenablesItems = false
         var builders: [MenuBuilder] = []
-        for item in slot.items.dropFirst(TrayStore.maxItemsPerApp) {
+        for item in slot.items.dropFirst(Self.shownCount(slot)) {
             let builder = MenuBuilder { [weak self] menuID in self?.onMenuSelect?(item.id, menuID) }
             builders.append(builder)
             let title = item.shownTitle ?? item.tooltip ?? item.id

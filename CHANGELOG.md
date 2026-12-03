@@ -11,9 +11,10 @@ Needs: protocol v1. On older hosts: `OpenMenuBarCustomItem` shows its view in th
 #### Added
 - `OpenMenuBarCustomItem`: an item the app draws itself, with any AppKit or SwiftUI view. When the host lists the `custom` feature (ITEMS.md 6), the SDK keeps a window over the item's spot in the row and moves, fades and recolors it with the row. Otherwise the same view goes into an `NSStatusItem`. While ⌘ is held the window lets the mouse through, so ⌘ drag reorders apps as in the menu bar. An app has one connection to the host, so use it on its own, not next to `OpenMenuBarExtra`.
 - For the low-level client: `OpenMenuBar.hostFeatures`, `supports(_:)`, `onFrame` with `OpenMenuBarFrame`, and `OpenMenuBarItem.customWidth`. Custom items are never sent to a host that doesn't list `custom`.
+- `OpenMenuBarItem.iconTemplate` (`false` draws a PNG icon in its own colors), `OpenMenuBarItem.monoDigits`, and a `symbol` for `OpenMenuBarMenuEntry.item`. Each is only sent to hosts that list its feature; on older hosts the icon is drawn as a template and the others are left out.
 
 #### Upgrading
-Nothing to change from 0.2.0.
+Nothing to change from 0.2.0. If you `switch` over `OpenMenuBarMenuEntry`, the `.item` case has a sixth value, `symbol`.
 
 ### 0.2.0
 
@@ -41,6 +42,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Color icons: a PNG icon with `"template": false` is drawn in its own colors.
 - `monoDigits` gives every digit in the title the same width, so a changing number doesn't make the item shift.
 - Menu entries can have an icon, in the same shape as the item's.
+- Settings > Apps: each app has a menu for its width in the row (default 180 pt, 120, 240, 360 or no limit) and how many items it shows (default 2, 1, 3, 4 or no limit). A width you set also narrows the app's custom items.
+- Fixed: the host could crash the first time a SwiftUI popover drew text, because a settings change notification came in during the layout and laid the row out again.
 - Fixed: titles that fit but are narrower than 12 pt, such as a single digit, weren't drawn.
 - Custom items (ITEMS.md 6): an item with `custom.width` gets an empty spot in the row, up to 400 pt, and its app gets `frame` messages with the spot's screen position, the row's light or dark look, and the row's moves, hides and returns, so the app can draw there with its own window. The row's own animations start 50 ms after the message, with the same duration and curve.
 - Settings window from ⋯ > Settings… (⌘,): language (English by default, Korean, Japanese, Simplified Chinese or the system language, applied after a restart), appearance (system, light, dark), position under the menu bar (left, center, right), return delay, hover return and launch at login. The last three moved here from the ⋯ menu.

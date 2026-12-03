@@ -3,7 +3,6 @@ import Foundation
 /// 연결된 앱들의 아이템 상태. 메인 스레드에서만 쓴다.
 /// 앱당 아이템은 다 보관한다. 줄에 몇 개를 그릴지는 UI가 정한다.
 final class TrayStore {
-    static let maxItemsPerApp = 2
     static let maxItemIDLength = 32
     /// flash 글자가 보이는 시간 (PROTOCOL.md 8)
     static let flashDuration: TimeInterval = 4

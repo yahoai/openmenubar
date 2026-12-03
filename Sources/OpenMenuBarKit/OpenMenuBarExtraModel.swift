@@ -60,7 +60,8 @@ public final class OpenMenuBarExtraModel: ObservableObject {
                 self.item = nil
                 popover.close()
             }
-        } else if self.item?.json as NSDictionary? != item.json as NSDictionary {
+        } else if self.item?.json(features: OpenMenuBarItem.knownFeatures) as NSDictionary?
+                    != item.json(features: OpenMenuBarItem.knownFeatures) as NSDictionary {
             self.item = item
             client.set(item)
         }
