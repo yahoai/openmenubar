@@ -1,0 +1,20 @@
+cask "openmenubar" do
+  version "__VERSION__"
+  sha256 "__SHA256__"
+
+  url "https://github.com/yahoai/openmenubar/releases/download/app-#{version}/OpenMenuBar-#{version}.zip"
+  name "OpenMenuBar"
+  desc "Second row under the menu bar where apps show their status items"
+  homepage "https://github.com/yahoai/openmenubar"
+
+  depends_on macos: ">= :sonoma"
+
+  app "OpenMenuBar.app"
+
+  caveats <<~EOS
+    Only one OpenMenuBar-compatible host can run at a time.
+    If another host is installed, OpenMenuBar tells you on launch.
+  EOS
+
+  zap trash: "~/Library/Preferences/com.kolee.openmenubar.plist"
+end

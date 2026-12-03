@@ -2,3 +2,4 @@ build/
 .build/
 *.xcodeproj
 .swiftpm/
+scripts/release.local.env

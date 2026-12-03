@@ -1,0 +1,80 @@
+# Releasing
+
+This repository ships two things on separate schedules:
+
+| | SDK (OpenMenuBarKit) | App (OpenMenuBar host) |
+|---|---|---|
+| Tag | `X.Y.Z` | `app-X.Y.Z` |
+| Version lives in | `Sources/OpenMenuBarKit/OpenMenuBarKitVersion.swift` | `MARKETING_VERSION` in `project.yml` |
+| Notes | `## SDK` in `CHANGELOG.md` | `## App` in `CHANGELOG.md` |
+| Script | `scripts/release-sdk.sh` | `scripts/release-app.sh` |
+| Delivered through | Swift Package Manager (git tag) | GitHub Release zip and Homebrew cask |
+
+SwiftPM only treats plain `X.Y.Z` tags as versions, so it never sees the `app-` tags.
+
+## Version numbers
+
+Both follow [Semantic Versioning](https://semver.org).
+
+- While the protocol is version 0, the SDK stays at `0.x.y`. A breaking API change bumps the minor version.
+- When the protocol version changes (PROTOCOL.md section 12), the SDK's major version follows it.
+- The app's version is independent of the SDK. Its release notes say which protocol versions it speaks.
+
+## Releasing the SDK
+
+1. Set `OpenMenuBarKitVersion.current` to the new version.
+2. Move the `### Unreleased` notes under `## SDK` into a new `### X.Y.Z` heading.
+3. Commit and push to `main`.
+4. Run `scripts/release-sdk.sh X.Y.Z --dry-run`, then `scripts/release-sdk.sh X.Y.Z`.
+
+The script checks the branch, a clean tree, the version constant and the changelog, builds in release mode and lints with `--strict`. Then it tags, pushes the tag and creates the GitHub release.
+
+Apps depend on it with:
+
+```swift
+.package(url: "https://github.com/yahoai/openmenubar", from: "X.Y.Z")
+```
+
+or in an XcodeGen `project.yml`:
+
+```yaml
+packages:
+  OpenMenuBarKit:
+    url: https://github.com/yahoai/openmenubar
+    from: X.Y.Z
+```
+
+## Releasing the app
+
+1. Set `MARKETING_VERSION` in `project.yml` and bump `CURRENT_PROJECT_VERSION`.
+2. Move the `### Unreleased` notes under `## App` into a new `### X.Y.Z` heading.
+3. Commit and push to `main`.
+4. Run `scripts/release-app.sh X.Y.Z --dry-run`, then `scripts/release-app.sh X.Y.Z`.
+
+The script archives a Release build, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and staples it, zips it, tags `app-X.Y.Z`, publishes the GitHub release with the zip, and writes the Homebrew cask from `packaging/openmenubar.rb.template`.
+
+### One-time setup
+
+Signing and notarization settings go in `scripts/release.local.env`, which git ignores:
+
+```bash
+SIGN_IDENTITY="<SHA-1 of the Developer ID Application identity>"
+NOTARY_KEY="/path/to/AuthKey_XXXXXXXXXX.p8"
+NOTARY_KEY_ID="XXXXXXXXXX"
+NOTARY_ISSUER="<issuer UUID>"
+TAP_DIR="/path/to/homebrew-tap"   # optional
+```
+
+Use the identity's SHA-1 from `security find-identity -v -p codesigning`, not its name. Two certificates can share a name.
+
+With `TAP_DIR` set, the script commits the cask to that clone of the tap and pushes it. Without it, the script leaves the cask in `build/release-app/` for you to copy.
+
+Users install with:
+
+```bash
+brew install --cask yahoai/tap/openmenubar
+```
+
+## Before the repository is public
+
+GitHub release downloads and SwiftPM checkouts of a private repository need GitHub credentials, so only people with access can install the app or use the SDK until the repository is public.
