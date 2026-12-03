@@ -3,7 +3,7 @@ import AppKit
 /// 메뉴바 바로 아래에 붙는 줄 패널. 설정에 따라 마우스가 있는 모니터 하나, 또는 모든 모니터에 하나씩 띄운다.
 /// ⌃로 올리면 숨었다가 설정한 시간 뒤 내려오고, 숨어 있을 때 메뉴바에 hoverDwell 동안 머물면 바로 내려온다.
 /// 숨어 있는 동안은 메뉴바 바로 아래에 다시 내려오기까지 남은 시간을 가는 선(줄 너비에서 줄어듦)으로 보여 준다.
-/// 줄과 선 모두 fullScreenAuxiliary를 주지 않아서 전체화면 Space에서는 보이지 않는다.
+/// 전체화면 앱이 덮은 모니터에서는 줄과 선을 내린다 (FullScreenWindows). Space나 앱이 바뀔 때마다 다시 판단한다.
 final class TrayPanelController {
     static let hoverDwell: TimeInterval = 0.4
     static let lineHeight: CGFloat = 2
@@ -26,6 +26,8 @@ final class TrayPanelController {
         )
         /// 나와 있을 때의 자리. 숨어 있어도 선 위치를 잡으려고 늘 갱신한다.
         var shownFrame = NSRect.zero
+        /// 이 모니터를 전체화면 앱이 덮고 있다
+        var isCovered = false
 
         init() {
             panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
@@ -72,6 +74,14 @@ final class TrayPanelController {
         for name in [NSApplication.didChangeScreenParametersNotification, UserDefaults.didChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.refresh()
+            }
+        }
+        // 전체화면에 들어가고 나올 때. Space 전환 애니메이션이 끝난 뒤 창 크기가 잡히므로 조금 뒤에 한 번 더 본다.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.refresh()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.refresh() }
             }
         }
         // 마우스 따라가기: 다른 앱 위(전역)와 우리 창 위(로컬) 둘 다 본다
@@ -122,6 +132,7 @@ final class TrayPanelController {
             rows.removeLast().orderOut()
         }
         shownScreens = screens.map(\.frame)
+        let covered = FullScreenWindows.coveredScreenFrames()
         for (row, screen) in zip(rows, screens) {
             row.bar.height = Self.menuBarHeight(of: screen)
             row.bar.applyLook(
@@ -132,6 +143,11 @@ final class TrayPanelController {
             row.bar.render(SlotPreferences.visible(store.slots))
             let frame = Self.shownFrame(of: row.bar, on: screen)
             row.shownFrame = frame
+            row.isCovered = covered.contains(screen.frame)
+            if row.isCovered {
+                row.orderOut()
+                continue
+            }
             guard hiddenUntil == nil else { continue }
             row.panel.orderFrontRegardless()
             if animated {
@@ -160,7 +176,7 @@ final class TrayPanelController {
         presentedPending.insert(slot.id)
         let screen = Self.screen(at: NSEvent.mouseLocation)?.frame
         let row = rows.first { screen?.intersects($0.shownFrame) == true } ?? rows.first
-        guard let view = row?.bar.slotView(for: slot.id) else {
+        guard let view = row?.bar.slotView(for: slot.id), view.window?.isVisible == true else {
             allowPopover.close()
             return
         }
@@ -248,7 +264,7 @@ final class TrayPanelController {
     private func updateLines() {
         guard let until = hiddenUntil else { return }
         let fraction = min(max(until.timeIntervalSinceNow / TraySettings.returnDelay, 0), 1)
-        for row in rows {
+        for row in rows where !row.isCovered {
             let full = row.shownFrame
             let width = max((full.width * fraction).rounded(), 1)
             let x = switch TraySettings.position {

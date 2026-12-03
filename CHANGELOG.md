@@ -40,6 +40,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 - Files dropped on an item with `acceptsDrop` are passed to its app.
 - While the bar is hidden, a thin line under the menu bar shows the time left before it returns.
 - Fixed: after hiding with the fade, the invisible bar kept catching clicks where it had been.
+- Fixed: the bar stayed visible over full-screen apps. It now hides on any display a full-screen app covers, including Macs with a notch.
+- Settings are split into General, Bar and Apps tabs.
 
 ### 0.1.0
 

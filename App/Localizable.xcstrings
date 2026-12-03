@@ -1057,28 +1057,6 @@
         }
       }
     },
-    "OpenMenuBar Settings": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar 設定"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar 설정"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar 设置"
-          }
-        }
-      }
-    },
     "OpenMenuBar can't start": {
       "localizations": {
         "ja": {
