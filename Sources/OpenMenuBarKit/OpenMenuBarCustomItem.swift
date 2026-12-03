@@ -28,6 +28,11 @@ public final class OpenMenuBarCustomItem {
     /// 호스트가 +N 메뉴나 설정 창에서 이 아이템을 부를 때 쓰는 이름과 아이콘
     public var title: String?
     public var symbol: String?
+    /// 지금 OpenMenuBar 줄에 그리고 있는지 (호스트가 custom을 그린다). 메뉴바 아이콘을 앱이 직접 관리할 때
+    /// (mode: .openMenuBar로 두고) 이 값이 true인 동안만 자기 NSStatusItem을 숨기면 된다.
+    public private(set) var isInRow = false
+    /// isInRow가 바뀔 때
+    public var onRowChange: ((Bool) -> Void)?
 
     private let makeView: () -> NSView
     private var windows: [OpenMenuBarCustomWindow] = []
@@ -77,19 +82,19 @@ public final class OpenMenuBarCustomItem {
         update()
     }
 
-    /// 지금 어디에 그릴지: 호스트가 custom을 그리면 줄, 아니면 (폴백 시점이 되면) 메뉴바
-    private var isInRow: Bool {
-        client.isConnected && client.supports("custom")
-    }
-
     private func update() {
+        let inRow = isStarted && client.isConnected && client.supports("custom")
+        if inRow != isInRow {
+            isInRow = inRow
+            onRowChange?(inRow)
+        }
         guard isStarted else {
             closeWindows()
             setStatusItem(visible: false)
             return
         }
         client.set(OpenMenuBarItem(id: id, symbol: symbol, title: title, customWidth: width))
-        if !isInRow {
+        if !inRow {
             closeWindows()
         }
         // showsMenuBarIcon이 모드(menuBar는 늘, openMenuBar는 안 함)와 끊긴 뒤 잠깐 기다리기를 맡는다.
