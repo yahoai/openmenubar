@@ -6,6 +6,25 @@ The SDK (OpenMenuBarKit) and the app (the OpenMenuBar host) are versioned separa
 
 ### Unreleased
 
+### 0.4.0
+
+Needs: protocol v1. On older hosts: everything works as on current hosts.
+
+#### Added
+- `OpenMenuBar.isHostInstalled`: whether the OpenMenuBar app is installed, for a note in your settings.
+- `OpenMenuBarCustomItem(drawsMenuBarIcon:)`, `showsMenuBarIcon` and `onShowsMenuBarIconChange`: for apps that keep their own status item.
+- README "Integration rules" and PROTOCOL.md section 10: a client must not leave the app with no icon anywhere.
+
+#### Changed
+- `openMenuBar` no longer leaves the app with no icon anywhere. It still keeps the icon out of the menu bar, but shows it there when the app starts without a host, when the user opens the app again (Finder, Spotlight, Dock) while the host is off, and when OpenMenuBar isn't installed or refuses the app. Each lasts until a host connects. The SDK sees reopening through the reopen Apple Event and passes it on, so `applicationShouldHandleReopen` still runs.
+- `automatic` shows the menu bar icon right away when the app starts and no host answers, instead of after 2 seconds. The 2 second grace still applies when a connected host goes away.
+- `isHostUntrusted` and an unsupported host show the menu bar icon right away, in every mode but `menuBar`.
+
+#### Upgrading
+- If your app draws its own status item, set its visibility from `showsMenuBarIcon` (and `onShowsMenuBarIconChange`) only. Remove code that works it out from `mode` or `isConnected`, which hides the icon for good in `openMenuBar`. See README "Integration rules".
+- If you created an `OpenMenuBarCustomItem` with `mode: .openMenuBar` only to stop the SDK from adding a status item, pass the user's mode and `drawsMenuBarIcon: false` instead, and show your status item while the item's `showsMenuBarIcon` is `true`. Otherwise the SDK now adds its own in the cases above.
+- Nothing to change for `OpenMenuBarExtra`.
+
 ### 0.3.1
 
 Needs: protocol v1. On older hosts: `isInRow` stays `false`.

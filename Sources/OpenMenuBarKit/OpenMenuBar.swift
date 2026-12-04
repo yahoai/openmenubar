@@ -2,7 +2,8 @@ import Foundation
 import Network
 
 /// OpenMenuBar 호스트에 붙는 클라이언트. 메인 스레드에서 쓴다.
-/// showsMenuBarIcon이 true인 동안 앱은 원래 메뉴바 아이콘을 보여 주면 된다 (폴백).
+/// 앱이 메뉴바 아이콘(NSStatusItem)을 직접 그린다면 그 표시 여부는 showsMenuBarIcon만 따른다.
+/// 모드나 isConnected로 직접 계산하지 않는다. 그러면 사용자가 앱을 잃는 경우가 생긴다 (OpenMenuBarFallback).
 /// 호스트는 후보 포트(PROTOCOL.md 4.1)를 차례로 두드려 welcome을 준 곳으로 찾는다.
 /// 못 찾으면 1초부터 30초까지 간격을 늘리며 다시 시도하고, 호스트가 켜지며 보내는 신호를 받으면 바로 찾는다.
 public final class OpenMenuBar {
@@ -12,8 +13,6 @@ public final class OpenMenuBar {
     /// 호스트가 켜질 때 보내는 신호. userInfo가 없어서 sandbox 앱도 받을 수 있다.
     public static let hostReadyNotification = Notification.Name("openmenubar.host.ready")
     static let maxRetryDelay: TimeInterval = 30
-    /// 끊긴 뒤 이 시간 안에 다시 붙으면 메뉴바 아이콘을 띄우지 않는다 (깜박임 방지).
-    static let fallbackGrace: TimeInterval = 2
 
     public var mode: OpenMenuBarMode = .automatic {
         didSet { applyMode() }
@@ -22,8 +21,13 @@ public final class OpenMenuBar {
     /// 호스트가 이 앱의 토큰을 증명하지 못해 연결을 멈췄다 (토큰을 잃은 호스트이거나 가짜 호스트, PROTOCOL.md 6.2).
     /// 메뉴바 아이콘으로 돌아가 있다. 사용자가 원하면 registerAgain()으로 처음부터 다시 등록한다.
     public private(set) var isHostUntrusted = false
-    public private(set) var showsMenuBarIcon = false
+    /// 앱의 메뉴바 아이콘을 지금 보여야 하는지. 앱이 아이콘을 직접 그린다면 이 값만 따른다.
+    /// 모드, 연결, 끊긴 뒤 유예, 호스트 미설치, 사용자가 앱을 다시 연 경우를 모두 반영한 값이다.
+    public var showsMenuBarIcon: Bool { fallback.shows }
+    /// showsMenuBarIcon이 바뀔 때. start() 전에 달아 두면 첫 값부터 받는다.
     public var onShowsMenuBarIconChange: ((Bool) -> Void)?
+    /// OpenMenuBar 앱이 이 Mac에 설치돼 있는지. 설정 화면에서 안내 문구를 고를 때 쓴다.
+    public var isHostInstalled: Bool { OpenMenuBarFallback.isHostInstalled }
     public var onConnectionChange: ((Bool) -> Void)?
     public var onMenu: ((_ itemID: String, _ menuID: String) -> Void)?
     /// action이 event인 아이템을 눌렀을 때. anchor는 아이템의 화면 좌표 (AppKit 전역 좌표).
@@ -39,7 +43,9 @@ public final class OpenMenuBar {
     private var buffer = Data()
     private var retryDelay: TimeInterval = 1
     private var retryWork: DispatchWorkItem?
-    private var graceWork: DispatchWorkItem?
+    private let fallback = OpenMenuBarFallback()
+    /// 호스트가 이 앱의 규약 버전을 받지 않았다. 호스트가 다시 켜져 붙을 때까지 메뉴바 아이콘으로 돌아가 있다.
+    private var isHostUnsupported = false
     private var isStarted = false
     private var readyObserver: NSObjectProtocol?
     private var portIndex = 0
@@ -47,7 +53,9 @@ public final class OpenMenuBar {
     private var handshakeWork: DispatchWorkItem?
     private var handshake: OpenMenuBarHandshake?
 
-    public init() {}
+    public init() {
+        fallback.onChange = { [weak self] shows in self?.onShowsMenuBarIconChange?(shows) }
+    }
 
     public func start() {
         guard !isStarted else { return }
@@ -58,6 +66,7 @@ public final class OpenMenuBar {
             queue: .main
         ) { [weak self] _ in self?.reconnectNow() }
         applyMode()
+        fallback.start()
     }
 
     public func set(_ item: OpenMenuBarItem) {
@@ -132,6 +141,7 @@ public final class OpenMenuBar {
         guard !isHostUntrusted else { return }
         guard index < Self.candidatePorts.count,
               let port = NWEndpoint.Port(rawValue: Self.candidatePorts[index]) else {
+            fallback.searchFailed()
             scheduleRetry()
             return
         }
@@ -176,6 +186,7 @@ public final class OpenMenuBar {
             return
         }
         setConnected(false)
+        fallback.searchFailed()
         scheduleRetry()
     }
 
@@ -246,6 +257,7 @@ public final class OpenMenuBar {
             send(message)
         case .ready:
             retryDelay = 1
+            isHostUnsupported = false
             order.compactMap { items[$0] }.filter(canSend).forEach { send($0.json(features: hostFeatures)) }
             setConnected(true)
         case .retry:
@@ -255,9 +267,12 @@ public final class OpenMenuBar {
         case .untrusted:
             isHostUntrusted = true
             disconnect()
+            updateMenuBarIcon()
         case .unsupported:
             // 메뉴바 아이콘으로 돌아가 있다가 호스트 시작 신호가 오면 다시 붙어 본다
+            isHostUnsupported = true
             disconnect()
+            updateMenuBarIcon()
         }
     }
 
@@ -280,28 +295,6 @@ public final class OpenMenuBar {
     }
 
     private func updateMenuBarIcon() {
-        graceWork?.cancel()
-        graceWork = nil
-        switch mode {
-        case .menuBar:
-            setShowsMenuBarIcon(true)
-        case .openMenuBar:
-            setShowsMenuBarIcon(false)
-        case .automatic:
-            guard !isConnected else { return setShowsMenuBarIcon(false) }
-            guard !showsMenuBarIcon else { return }
-            let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.setShowsMenuBarIcon(!self.isConnected)
-            }
-            graceWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.fallbackGrace, execute: work)
-        }
-    }
-
-    private func setShowsMenuBarIcon(_ value: Bool) {
-        guard showsMenuBarIcon != value else { return }
-        showsMenuBarIcon = value
-        onShowsMenuBarIconChange?(value)
+        fallback.update(mode: mode, isConnected: isConnected, isHostRefusing: isHostUntrusted || isHostUnsupported)
     }
 }

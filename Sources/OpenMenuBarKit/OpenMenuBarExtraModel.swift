@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor
 public final class OpenMenuBarExtraModel: ObservableObject {
     @Published public private(set) var showsMenuBarIcon = false
-    /// OpenMenuBar 호스트에 붙어 있는지. 모드가 openMenuBar인데 false면 아이콘이 어디에도 보이지 않는다.
+    /// OpenMenuBar 호스트에 붙어 있는지. 설정 화면의 안내 문구용이다. 아이콘 표시는 SDK가 맡는다.
     @Published public private(set) var isConnected = false
 
     public let client = OpenMenuBar()

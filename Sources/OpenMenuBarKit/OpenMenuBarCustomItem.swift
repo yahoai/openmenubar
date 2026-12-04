@@ -28,11 +28,17 @@ public final class OpenMenuBarCustomItem {
     /// 호스트가 +N 메뉴나 설정 창에서 이 아이템을 부를 때 쓰는 이름과 아이콘
     public var title: String?
     public var symbol: String?
-    /// 지금 OpenMenuBar 줄에 그리고 있는지 (호스트가 custom을 그린다). 메뉴바 아이콘을 앱이 직접 관리할 때
-    /// (mode: .openMenuBar로 두고) 이 값이 true인 동안만 자기 NSStatusItem을 숨기면 된다.
+    /// 지금 OpenMenuBar 줄에 그리고 있는지 (호스트가 custom을 그린다)
     public private(set) var isInRow = false
     /// isInRow가 바뀔 때
     public var onRowChange: ((Bool) -> Void)?
+    /// 메뉴바 아이콘을 지금 보여야 하는지. drawsMenuBarIcon이 false인 앱은 이 값이 true인 동안만 자기
+    /// NSStatusItem을 보인다. 모드나 isInRow로 직접 계산하지 않는다 (OpenMenuBarFallback).
+    public private(set) var showsMenuBarIcon = false
+    /// showsMenuBarIcon이 바뀔 때
+    public var onShowsMenuBarIconChange: ((Bool) -> Void)?
+    /// false면 SDK가 메뉴바 NSStatusItem을 만들지 않는다. 앱이 자기 status item을 따로 관리할 때 쓴다.
+    public let drawsMenuBarIcon: Bool
 
     private let makeView: () -> NSView
     private var windows: [OpenMenuBarCustomWindow] = []
@@ -42,9 +48,11 @@ public final class OpenMenuBarCustomItem {
 
     public init(
         id: String, width: CGFloat, title: String? = nil, symbol: String? = nil,
-        mode: OpenMenuBarMode = .automatic, makeView: @escaping () -> NSView
+        mode: OpenMenuBarMode = .automatic, drawsMenuBarIcon: Bool = true,
+        makeView: @escaping () -> NSView
     ) {
         self.id = id
+        self.drawsMenuBarIcon = drawsMenuBarIcon
         self.width = width
         self.title = title
         self.symbol = symbol
@@ -62,9 +70,12 @@ public final class OpenMenuBarCustomItem {
 
     public convenience init<Content: View>(
         id: String, width: CGFloat, title: String? = nil, symbol: String? = nil,
-        mode: OpenMenuBarMode = .automatic, @ViewBuilder content: @escaping () -> Content
+        mode: OpenMenuBarMode = .automatic, drawsMenuBarIcon: Bool = true,
+        @ViewBuilder content: @escaping () -> Content
     ) {
-        self.init(id: id, width: width, title: title, symbol: symbol, mode: mode) {
+        self.init(
+            id: id, width: width, title: title, symbol: symbol, mode: mode, drawsMenuBarIcon: drawsMenuBarIcon
+        ) {
             NSHostingView(rootView: content())
         }
     }
@@ -90,17 +101,24 @@ public final class OpenMenuBarCustomItem {
         }
         guard isStarted else {
             closeWindows()
-            setStatusItem(visible: false)
+            setMenuBarIcon(false)
             return
         }
         client.set(OpenMenuBarItem(id: id, symbol: symbol, title: title, customWidth: width))
         if !inRow {
             closeWindows()
         }
-        // showsMenuBarIcon이 모드(menuBar는 늘, openMenuBar는 안 함)와 끊긴 뒤 잠깐 기다리기를 맡는다.
+        // client.showsMenuBarIcon이 모드, 끊긴 뒤 유예, 앱을 다시 연 경우를 맡는다.
         // 붙어 있어도 호스트가 custom을 모르면 automatic에서는 메뉴바에 그린다.
         let fallback = client.mode == .automatic && client.isConnected && !client.supports("custom")
-        setStatusItem(visible: client.showsMenuBarIcon || fallback)
+        setMenuBarIcon(client.showsMenuBarIcon || fallback)
+    }
+
+    private func setMenuBarIcon(_ shows: Bool) {
+        setStatusItem(visible: drawsMenuBarIcon && shows)
+        guard shows != showsMenuBarIcon else { return }
+        showsMenuBarIcon = shows
+        onShowsMenuBarIconChange?(shows)
     }
 
     // MARK: 줄의 칸

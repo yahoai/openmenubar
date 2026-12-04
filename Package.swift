@@ -10,5 +10,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "OpenMenuBarKit", resources: [.process("Resources")]),
+        .testTarget(name: "OpenMenuBarKitTests", dependencies: ["OpenMenuBarKit"]),
     ]
 )

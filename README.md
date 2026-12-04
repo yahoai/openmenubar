@@ -46,7 +46,7 @@ Requires macOS 14 and Swift 5.9.
 Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`, then depend on the `OpenMenuBarKit` product:
 
 ```swift
-.package(url: "https://github.com/yahoai/openmenubar", from: "0.3.1")
+.package(url: "https://github.com/yahoai/openmenubar", from: "0.4.0")
 ```
 
 ### Replace MenuBarExtra
@@ -69,7 +69,7 @@ struct MyApp: App {
 }
 ```
 
-With the OpenMenuBar app running, the icon goes to its row and clicking it opens your content in a popover. Without it, you get a normal window-style `MenuBarExtra`. When the host quits, the icon moves back to the menu bar 2 seconds later.
+With the OpenMenuBar app running, the icon goes to its row and clicking it opens your content in a popover. Without it, you get a normal window-style `MenuBarExtra` right away. When the host quits, the icon moves back to the menu bar 2 seconds later.
 
 `image:` takes an asset catalog image name (a template image works best). `isInserted:` works the same as in `MenuBarExtra`.
 
@@ -87,7 +87,7 @@ struct SettingsView: View {
         Form {
             OpenMenuBarModePicker(selection: $location)
             if location == .openMenuBar && !bar.isConnected {
-                Text("OpenMenuBar isn't running, so the icon is hidden.")
+                Text("OpenMenuBar isn't running. Open this app again to get its icon in the menu bar until it is.")
             }
         }
     }
@@ -98,7 +98,13 @@ struct SettingsView: View {
 |---|---|
 | `automatic` (default) | The OpenMenuBar row while the app is running, the menu bar otherwise |
 | `menuBar` | Always the menu bar |
-| `openMenuBar` | Only the OpenMenuBar row. Hidden when the app isn't running |
+| `openMenuBar` | The OpenMenuBar row. Kept out of the menu bar, except when users would otherwise lose your app (below) |
+
+Use `automatic` as the default and recommend it. `openMenuBar` is for users who'd rather not see your icon in the menu bar even when OpenMenuBar is off. Even then the SDK never leaves your app without an icon anywhere. In `openMenuBar` it puts the icon in the menu bar when:
+
+- your app starts and no host answers (until the host connects),
+- the user opens your app again from Finder, Spotlight or the Dock while the host is off (until it connects),
+- OpenMenuBar isn't installed, or the host refuses your app (`isHostUntrusted`, an unsupported protocol).
 
 The picker is localized in English, Korean, Japanese and Simplified Chinese.
 
@@ -115,7 +121,7 @@ clock.start()
 
 The row keeps a spot that wide, and the SDK puts a window with your view over it. The window moves, fades and switches between light and dark along with the row. While ⌘ is held it lets the mouse through, so users can ⌘-drag to reorder apps as in the menu bar. When no host is running, or the host is too old to draw custom items, the same view goes into an `NSStatusItem`. `makeView:` takes an AppKit view instead of SwiftUI content, and it's called once per display, so return a new view each time.
 
-If your app already manages its own status item, create the custom item with `mode: .openMenuBar` so the SDK doesn't add another one, and remove yours while `isInRow` is `true` (`onRowChange` tells you when it changes).
+If your app already manages its own status item, create the custom item with `drawsMenuBarIcon: false` so the SDK doesn't add another one, and show yours only while the item's `showsMenuBarIcon` is `true` (`onShowsMenuBarIconChange` tells you when it changes).
 
 Keep a reference to the item while it should show. It has its own connection to the host, so don't use it next to `OpenMenuBarExtra` in the same app.
 
@@ -132,14 +138,29 @@ bar.set(OpenMenuBarItem(id: "status", symbol: "bolt", title: "On", menu: [
 ]))
 bar.onMenu = { itemID, menuID in /* handle the menu choice */ }
 bar.onShowsMenuBarIconChange = { shows in statusItem.isVisible = shows }
+statusItem.isVisible = bar.showsMenuBarIcon
+bar.mode = location   // the user's OpenMenuBarMode
 bar.start()
 ```
+
+Your own status item must follow `showsMenuBarIcon` and nothing else. See the rules below.
 
 The host draws the menu. To show your own window instead, use `action: .event` and handle `onClick`, which gives you the item's frame on screen.
 
 `OpenMenuBarItem` also takes `iconTemplate: false` to draw a PNG icon in its own colors and `monoDigits: true` so changing numbers don't make the item shift, and menu entries take a `symbol`. The SDK only sends these to hosts that support them ([ITEMS.md](ITEMS.md) lists them).
 
 The first time your app connects, OpenMenuBar asks the user to allow it and gives the SDK a token, which it keeps in your app's keychain. After that, the host and your app check each other with that token. If the host can't prove it has the token (it was reinstalled, or it isn't the real host), the SDK stops connecting, sets `isHostUntrusted` and falls back to the menu bar. Offer your users a way to call `registerAgain()`, which drops the token and asks the host to allow your app again.
+
+## Integration rules
+
+Read these before wiring the SDK into an app, including when an AI assistant writes the code.
+
+1. **Show your menu bar icon only when `showsMenuBarIcon` is `true`.** If your app draws its own `NSStatusItem`, set `isVisible` from `onShowsMenuBarIconChange` and from `showsMenuBarIcon` once at launch. `OpenMenuBarExtra` and `OpenMenuBarCustomItem` already do this.
+2. **Don't work out visibility yourself from `mode` or `isConnected`.** Code like `isVisible = mode == .menuBar || (mode == .automatic && !isConnected)` drops the cases above where `openMenuBar` has to fall back. Users then quit OpenMenuBar and can't get back into your app. `showsMenuBarIcon` already covers every mode, the 2 second grace after a disconnect and an app that starts without a host (no delay then).
+3. **Default to `automatic`.** Store the user's choice (for example with `@AppStorage`) and pass it to `mode`. Offer `OpenMenuBarModePicker` in settings rather than a toggle of your own.
+4. **Use `isConnected` only to explain things in your UI**, such as a note in settings that OpenMenuBar isn't running. `isHostInstalled` tells you whether to suggest installing it.
+5. **Leave the app's reopen handling alone.** The SDK listens for the reopen Apple Event and then calls the handler that was there before, so your `applicationShouldHandleReopen` still runs.
+6. **Keep one connection per app.** Use one `OpenMenuBarExtra`, one `OpenMenuBarCustomItem` or one `OpenMenuBar`, not several side by side.
 
 ## Other languages
 

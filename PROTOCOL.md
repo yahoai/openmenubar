@@ -228,8 +228,9 @@ A host MUST enforce these limits for every client, unless its user changes them.
 
 These are recommendations for clients and SDKs.
 
-- A client SHOULD show its own `NSStatusItem` while it isn't connected to a host. A short grace period, around 2 seconds, avoids a flicker when the host restarts.
+- A client SHOULD show its own `NSStatusItem` while it isn't connected to a host. A short grace period, around 2 seconds, avoids a flicker when the host restarts. When the app has just started and no candidate port answers, the client SHOULD show it without waiting.
 - A client SHOULD let its user choose where its icon goes: automatic (the host if one is running, otherwise the menu bar), always the menu bar, or the host only.
+- A client MUST NOT leave the app with no icon anywhere. In "host only", it SHOULD still show its `NSStatusItem` when the app starts without a host, when the user opens the app again while no host is connected, and when no host is installed or the host refuses it, each until a host connects.
 
 ## 11. Security considerations
 
