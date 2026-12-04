@@ -12,6 +12,24 @@ This repository ships two things on separate schedules:
 
 SwiftPM only treats plain `X.Y.Z` tags as versions, so it never sees the `app-` tags.
 
+## Branches
+
+- Work happens on `develop`. Commit and push there.
+- `main` only moves at a release, so it always matches the latest released SDK or app, and the README on GitHub describes what users can install.
+- Tags are made on `main` only. The release scripts stop when you're not on `main` or `main` isn't pushed.
+
+To release, finish the version and notes on `develop`, then bring `main` up to it:
+
+```bash
+git checkout main
+git merge --ff-only develop
+git push origin main
+scripts/release-sdk.sh X.Y.Z   # or scripts/release-app.sh X.Y.Z
+git checkout develop
+```
+
+`--ff-only` keeps the two branches on the same commits. If it fails, `main` got a commit that isn't on `develop`: merge `main` into `develop` first.
+
 ## Version numbers
 
 Both follow [Semantic Versioning](https://semver.org).
@@ -34,7 +52,7 @@ Apps built with an older SDK keep running on users' Macs long after a new host s
 
 1. Set `OpenMenuBarKitVersion.current` to the new version.
 2. Move the `### Unreleased` notes under `## SDK` into a new `### X.Y.Z` heading.
-3. Commit and push to `main`.
+3. Commit on `develop`, then fast-forward `main` to it and push (see Branches).
 4. Run `scripts/release-sdk.sh X.Y.Z --dry-run`, then `scripts/release-sdk.sh X.Y.Z`.
 
 The script checks the branch, a clean tree, the version constant and the changelog, builds in release mode and lints with `--strict`. Then it tags, pushes the tag and creates the GitHub release.
@@ -82,7 +100,7 @@ packages:
 
 1. Set `MARKETING_VERSION` in `project.yml` and bump `CURRENT_PROJECT_VERSION`.
 2. Move the `### Unreleased` notes under `## App` into a new `### X.Y.Z` heading.
-3. Commit and push to `main`.
+3. Commit on `develop`, then fast-forward `main` to it and push (see Branches).
 4. Run `scripts/release-app.sh X.Y.Z --dry-run`, then `scripts/release-app.sh X.Y.Z`.
 
 The script archives a Release build, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and staples it, packages it, tags `app-X.Y.Z`, publishes the GitHub release with the packages, and writes the Homebrew cask from `packaging/openmenubar.rb.template`.
