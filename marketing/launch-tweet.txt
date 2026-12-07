@@ -1,0 +1,8 @@
+The Mac menu bar is driving me nuts. The notch just eats my icons.
+
+So I built OpenMenuBar: a second row under the menu bar. Any app that speaks the OMB protocol can put its icons there.
+
+Open source, come take a look 👀
+github.com/yahoai/openmenubar
+
+#macOS #opensource #SwiftUI
