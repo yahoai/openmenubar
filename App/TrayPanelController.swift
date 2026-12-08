@@ -31,7 +31,8 @@ final class TrayPanelController {
         var isCovered = false
 
         init() {
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
+            // 알림 센터 창(21)보다 아래여야 알림 센터가 줄을 덮는다. custom 아이템 창은 줄 + 1이라 19.
+            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.utilityWindow)))
             panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
             panel.isOpaque = false
             panel.backgroundColor = .clear

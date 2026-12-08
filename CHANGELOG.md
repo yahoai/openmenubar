@@ -69,6 +69,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 
 ### Unreleased
 
+- Notification Center, notification banners and Spotlight now show over the row. The row used to cover the top right of Notification Center, so Clear All couldn't be clicked.
+
 ### 0.1.0
 
 First release. Speaks protocol version 1 ([PROTOCOL.md](PROTOCOL.md)) and draws the item features in [ITEMS.md](ITEMS.md): `color-icon`, `mono-digits`, `menu-icon` and `custom`. Apps built with OpenMenuBarKit 0.1.0 (protocol 0) get `unsupported` and keep their own status item until they update to 0.2.0 or later.
