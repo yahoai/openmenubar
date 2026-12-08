@@ -69,6 +69,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 
 ### Unreleased
 
+### 0.1.1
+
 - Notification Center, notification banners and Spotlight now show over the row. The row used to cover the top right of Notification Center, so Clear All couldn't be clicked.
 
 ### 0.1.0
