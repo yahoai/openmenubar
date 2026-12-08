@@ -1,7 +1,7 @@
 #!/bin/bash
 # Release the OpenMenuBar app. See RELEASING.md.
 # archive -> Developer ID sign -> notarize -> staple -> package (zip, dmg) -> tag app-X.Y.Z
-# -> GitHub Release with the packages -> Homebrew cask.
+# -> GitHub Release with the packages -> Homebrew cask and Sparkle appcast.
 #
 # Usage: scripts/release-app.sh <version> [--formats zip,dmg,brew] [--local] [--dry-run]
 #   --formats  what to ship, comma separated. Asked interactively when omitted (Enter = all).
@@ -16,7 +16,8 @@
 #   SIGN_IDENTITY   SHA-1 of the "Developer ID Application" identity
 #   NOTARY_KEY      path to the App Store Connect API key (.p8)
 #   NOTARY_KEY_ID, NOTARY_ISSUER
-#   TAP_DIR         optional local clone of the Homebrew tap; the cask is written and pushed there
+#   TAP_DIR         optional local clone of the Homebrew tap; the cask and the appcast are written and pushed there
+# The appcast is signed with the Sparkle EdDSA key in the login keychain (see RELEASING.md).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/release-common.sh"
 cd "$ROOT"
@@ -61,6 +62,8 @@ WORK="$ROOT/build/release-app"
 APP="$WORK/OpenMenuBar.xcarchive/Products/Applications/OpenMenuBar.app"
 ZIP="$WORK/OpenMenuBar-$VERSION.zip"
 DMG="$WORK/OpenMenuBar-$VERSION.dmg"
+APPCAST="$WORK/openmenubar-appcast.xml"
+SPARKLE_BIN="$WORK/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
 
 notarize() { # <file> : submit to Apple and wait for the result
   xcrun notarytool submit "$1" --wait --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
@@ -89,6 +92,12 @@ BUILT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Co
 [[ "$BUILT" == "$VERSION" ]] || die "built version $BUILT != $VERSION"
 
 step "Sign with Developer ID (hardened runtime, timestamp)"
+# Sparkle's helpers first, inside out, keeping their entitlements. Then the app.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+for code in "$SPARKLE"/Versions/B/XPCServices/*.xpc "$SPARKLE/Versions/B/Autoupdate" \
+            "$SPARKLE/Versions/B/Updater.app" "$SPARKLE"; do
+  tmo codesign --force --timestamp --options runtime --preserve-metadata=entitlements --sign "$SIGN_IDENTITY" "$code"
+done
 tmo codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
@@ -105,6 +114,30 @@ if has zip; then
   step "Zip"
   ditto -c -k --keepParent "$APP" "$ZIP"
   ASSETS+=("$ZIP")
+
+  step "Sparkle appcast"
+  BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+  SIGNATURE="$(tmo "$SPARKLE_BIN/sign_update" "$ZIP")" || die "sign_update failed (Sparkle key in the keychain?)"
+  cat > "$APPCAST" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>OpenMenuBar</title>
+    <item>
+      <title>OpenMenuBar $VERSION</title>
+      <link>https://github.com/$REPO/releases/tag/$TAG</link>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/$REPO/releases/tag/$TAG</sparkle:fullReleaseNotesLink>
+      <description sparkle:descriptionFormat="plain-text"><![CDATA[$NOTES]]></description>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <enclosure url="https://github.com/$REPO/releases/download/$TAG/OpenMenuBar-$VERSION.zip" $SIGNATURE type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
+XML
+  xmllint --noout "$APPCAST"
 fi
 if has dmg; then
   step "DMG"
@@ -142,16 +175,18 @@ git_auth push origin "$TAG"
 step "GitHub release"
 gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --title "OpenMenuBar $VERSION" --notes "$NOTES" --latest
 
-if has brew; then
-  step "Homebrew cask"
+# The appcast (Sparkle feed, SUFeedURL in App/Info.plist) lives in the tap next to the cask.
+if has brew || has zip; then
+  step "Homebrew cask and appcast"
   if [[ -n "${TAP_DIR:-}" ]]; then
     mkdir -p "$TAP_DIR/Casks"
-    cp "$CASK" "$TAP_DIR/Casks/openmenubar.rb"
-    git -C "$TAP_DIR" add Casks/openmenubar.rb
+    if has brew; then cp "$CASK" "$TAP_DIR/Casks/openmenubar.rb"; git -C "$TAP_DIR" add Casks/openmenubar.rb; fi
+    cp "$APPCAST" "$TAP_DIR/openmenubar-appcast.xml"
+    git -C "$TAP_DIR" add openmenubar-appcast.xml
     git -C "$TAP_DIR" commit -q -m "openmenubar $VERSION"
     git_auth -C "$TAP_DIR" push -q
-    echo "Cask pushed to $TAP_DIR"
+    echo "Pushed to $TAP_DIR"
   else
-    echo "TAP_DIR not set. Copy $CASK into the tap's Casks/ folder."
+    echo "TAP_DIR not set. Copy $APPCAST to the tap's root$(has brew && echo " and $CASK into its Casks/ folder")."
   fi
 fi

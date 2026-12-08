@@ -9,6 +9,8 @@ cask "openmenubar" do
 
   depends_on macos: ">= :sonoma"
 
+  auto_updates true
+
   app "OpenMenuBar.app"
 
   caveats <<~EOS

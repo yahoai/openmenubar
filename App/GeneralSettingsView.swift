@@ -8,7 +8,7 @@ struct GeneralSettingsView: View {
 
     @AppStorage(Key.language) private var language = TraySettings.Language.english
     @AppStorage(Key.theme) private var theme = TraySettings.Theme.system
-    @AppStorage(Key.checksForUpdates) private var checksForUpdates = true
+    @State private var checksForUpdates = UpdateChecker.shared.automaticallyChecks
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -46,11 +46,12 @@ struct GeneralSettingsView: View {
     private var updatesSection: some View {
         Section("Updates") {
             Toggle("Check for Updates Automatically", isOn: $checksForUpdates)
+                .onChange(of: checksForUpdates) { _, enabled in UpdateChecker.shared.automaticallyChecks = enabled }
             HStack {
                 Text("Version")
                 Text(verbatim: TraySettings.version).foregroundStyle(.secondary)
                 Spacer()
-                Button("Check Now") { UpdateChecker.shared.check(userInitiated: true) }
+                Button("Check Now") { UpdateChecker.shared.check() }
             }
         }
     }

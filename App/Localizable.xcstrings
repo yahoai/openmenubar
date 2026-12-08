@@ -397,50 +397,6 @@
         }
       }
     },
-    "Check your internet connection and try again.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インターネット接続を確認して、もう一度お試しください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인터넷 연결을 확인하고 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请检查网络连接后重试。"
-          }
-        }
-      }
-    },
-    "Couldn't check for updates": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アップデートを確認できませんでした"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "업데이트를 확인하지 못했습니다"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法检查更新"
-          }
-        }
-      }
-    },
     "Dark": {
       "localizations": {
         "ja": {
@@ -525,28 +481,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "不允许"
-          }
-        }
-      }
-    },
-    "Download": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ダウンロード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다운로드"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下载"
           }
         }
       }
@@ -837,28 +771,6 @@
         }
       }
     },
-    "Later": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あとで"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "나중에"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "以后"
-          }
-        }
-      }
-    },
     "Launch at Login": {
       "localizations": {
         "ja": {
@@ -1075,50 +987,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "不透明度"
-          }
-        }
-      }
-    },
-    "OpenMenuBar %@ is available": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@ が利用可能です"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@이 나왔습니다"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@ 现已推出"
-          }
-        }
-      }
-    },
-    "OpenMenuBar %@ is the latest version.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@ は最新バージョンです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@이 최신 버전입니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenMenuBar %@ 是最新版本。"
           }
         }
       }
@@ -1713,50 +1581,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "之后可以在 OpenMenuBar 设置 > 应用中更改"
-          }
-        }
-      }
-    },
-    "You have %@.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のバージョンは %@ です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "지금 버전은 %@입니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前版本为 %@。"
-          }
-        }
-      }
-    },
-    "You're up to date": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最新バージョンです"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "최신 버전입니다"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已是最新版本"
           }
         }
       }

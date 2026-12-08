@@ -34,7 +34,7 @@ final class HostMenu: NSObject {
     }
 
     @objc private func checkForUpdates() {
-        UpdateChecker.shared.check(userInitiated: true)
+        UpdateChecker.shared.check()
     }
 
     @objc private func about() {

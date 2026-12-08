@@ -13,5 +13,11 @@
 			</array>
 		</dict>
 	</array>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/yahoai/homebrew-tap/main/openmenubar-appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>i4xtzmQQGiHfK9bNMHYrnfGjDd2tg9WJWBrgAXmHRzE=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 </dict>
 </plist>

@@ -105,6 +105,8 @@ packages:
 
 The script archives a Release build, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and staples it, packages it, tags `app-X.Y.Z`, publishes the GitHub release with the packages, and writes the Homebrew cask from `packaging/openmenubar.rb.template`.
 
+The app updates itself with [Sparkle](https://sparkle-project.org). Its feed (`SUFeedURL` in `App/Info.plist`) is `openmenubar-appcast.xml` in the tap. When the release has a zip, the script signs it with the Sparkle key and writes the feed with this version only, and pushes it to the tap with the cask. Until the feed is pushed, installed apps don't see the release.
+
 ### Choosing formats
 
 Without `--formats` the script asks which ones to ship. Press Enter for all of them.
@@ -136,6 +138,16 @@ TAP_DIR="/path/to/homebrew-tap"   # optional
 ```
 
 Use the identity's SHA-1 from `security find-identity -v -p codesigning`, not its name. Two certificates can share a name.
+
+The Sparkle EdDSA private key lives in the login keychain. Its public key is `SUPublicEDKey` in `App/Info.plist`. After the first build resolves Sparkle, the tools are in `build/release-app/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/`:
+
+```bash
+generate_keys -p              # print the public key of the key in the keychain
+generate_keys -x sparkle.key  # back it up somewhere safe
+generate_keys -f sparkle.key  # restore it on another Mac
+```
+
+Losing the key means installed apps can't verify new updates and users have to download a new version by hand.
 
 With `TAP_DIR` set, the script commits the cask to that clone of the tap and pushes it. Without it, the script leaves the cask in `build/release-app/` for you to copy.
 

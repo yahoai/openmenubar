@@ -11,7 +11,6 @@ enum TraySettings {
         static let language = "language"
         static let theme = "theme"
         static let position = "position"
-        static let checksForUpdates = "checksForUpdates"
         static let barStyle = "barStyle"
         static let barOpacity = "barOpacity"
         static let hideStyle = "hideStyle"
@@ -70,7 +69,6 @@ enum TraySettings {
             Key.language: Language.english.rawValue,
             Key.theme: Theme.system.rawValue,
             Key.position: Position.right.rawValue,
-            Key.checksForUpdates: true,
             Key.barStyle: BarStyle.menuBar.rawValue,
             Key.barOpacity: 1.0,
             Key.hideStyle: HideStyle.fadeUp.rawValue,
@@ -112,10 +110,6 @@ enum TraySettings {
 
     static var displays: Displays {
         Displays(rawValue: UserDefaults.standard.string(forKey: Key.displays) ?? "") ?? .pointer
-    }
-
-    static var checksForUpdates: Bool {
-        UserDefaults.standard.bool(forKey: Key.checksForUpdates)
     }
 
     /// 이번 실행에 쓰는 언어. 문구는 시작할 때 정해지므로 설정을 바꿔도 다시 시작해야 바뀐다.

@@ -9,6 +9,11 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
 
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.10.1
+
 targets:
   OpenMenuBar:
     type: application
@@ -17,6 +22,8 @@ targets:
       - path: App
         excludes:
           - Info.plist
+    dependencies:
+      - package: Sparkle
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kolee.openmenubar
