@@ -69,6 +69,8 @@ Implements protocol version 0. Not yet implemented: registration prompt, token a
 
 ### Unreleased
 
+### 0.2.0
+
 - Updates install from inside the app. ⋯ > Check for Updates… (and the daily check) download the new version, replace the app and relaunch it, using [Sparkle](https://sparkle-project.org). Versions before this one still open the release page, so update to this one by hand once.
 - The Homebrew cask is marked `auto_updates`, so `brew upgrade` leaves the app to update itself.
 
